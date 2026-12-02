@@ -1,0 +1,12 @@
+{
+  "name": "life-lift",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Life Lift: simple AI helpers for everyday life",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": { "node": ">=20.12" }
+}

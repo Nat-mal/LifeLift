@@ -1,1 +1,43 @@
-# LifeLift
+# Life Lift
+
+Small AI helpers for everyday life. People describe their routine, link a calendar or upload a photo or doc, and Life Lift suggests three simple ways AI could take something off their plate.
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org) 20.12 or newer. There is nothing to install.
+
+1. Copy `.env.example` to `.env`, then paste your OpenAI API key after `OPENAI_API_KEY=`.
+2. Run `npm start`.
+3. Open http://localhost:3000.
+
+Without a key, the site still runs and shows example suggestions.
+
+## Settings (`.env`)
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | Your OpenAI API key. Never commit it. | blank |
+| `OPENAI_MODEL` | Which OpenAI model writes the suggestions | `gpt-6.2-astra` |
+| `LIMIT_PER_HOUR` | Lifts each visitor can request per hour | `15` |
+| `PORT` | Port the server listens on | `3000` |
+
+## Share it online
+
+Deploy this repo to any host that runs Node (Render, Railway, Fly.io and similar):
+
+- **Start command:** `npm start`
+- **Environment variables:** add `OPENAI_API_KEY` in the host's settings (not in the code).
+
+The host gives you a public address to share. Every visitor's request is billed to your OpenAI account, so also set a monthly spending limit in the OpenAI dashboard.
+
+## How it works
+
+- `public/index.html` and `public/app.js` are the website.
+- `server.js` serves the site and handles `POST /api/lift`. It sends what the person shared to the OpenAI Responses API and asks for structured JSON (what we noticed, plus three options with steps), so the key never reaches the browser.
+- Photos are shrunk in the browser and sent to the AI. Text files are read as text. PDFs and Word docs are passed by name only for now.
+
+## Not built yet
+
+- **Google Calendar sign-in.** "Link Google Calendar" uses a sample week for now, and the AI sees those sample events.
+- **Guided setup** behind "Start setup".
+- **Saving past lifts.**
