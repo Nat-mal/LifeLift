@@ -21,7 +21,13 @@ Without a key, the site still runs and shows example suggestions.
 | `LIMIT_PER_HOUR` | Lifts each visitor can request per hour | `15` |
 | `PORT` | Port the server listens on | `3000` |
 
-## Share it online
+## GitHub Pages
+
+Every push to `main` publishes `public/` to GitHub Pages (`.github/workflows/pages.yml`). Pages can't run `server.js`, so on Pages each visitor adds their own OpenAI key (+ menu, "Your OpenAI key"). The key is kept in that visitor's browser and requests go straight to OpenAI, billed to them. Without a key, visitors see example suggestions.
+
+To turn it on once: repo **Settings → Pages → Source: GitHub Actions** (needs admin access).
+
+## Share it online with your own key
 
 Deploy this repo to any host that runs Node (Render, Railway, Fly.io and similar):
 

@@ -157,14 +157,33 @@
     };
   }
 
-  function callAI(){
+  // ---------- your own OpenAI key (used when there is no Life Lift server, e.g. on GitHub Pages) ----------
+  var KEY_STORE = 'lifelift.openaiKey', MODEL_STORE = 'lifelift.openaiModel';
+  function store(k, v){ try { if (v === undefined) return localStorage.getItem(k) || ''; if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch(e) { return ''; } }
+  var hasServer = null; // null = not checked yet
+
+  function callServer(){
     return fetch('api/lift', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload()) })
       .then(function(res){
         var isJSON = (res.headers.get('content-type')||'').indexOf('application/json') > -1;
-        if (!isJSON) return { ok:false, offline:true };              // no server (e.g. the shared preview)
+        if (!isJSON) return { ok:false, offline:true };              // no server (e.g. GitHub Pages)
         return res.json().then(function(data){ return { ok:res.ok, status:res.status, data:data }; });
       })
       .catch(function(){ return { ok:false, offline:true }; });
+  }
+  function callDirect(key){
+    return window.LifeLiftAI.ask(payload(), { apiKey:key, model:store(MODEL_STORE), keyHint:'the key you added (+ menu, “Your OpenAI key”)' })
+      .then(function(data){ return { ok:true, data:data, direct:true }; })
+      .catch(function(err){ return { ok:false, direct:true, data:{ error:err.code || 'openai', message:err.message } }; });
+  }
+  function callAI(){
+    var key = store(KEY_STORE);
+    if (hasServer === false && key) return callDirect(key);
+    return callServer().then(function(r){
+      if (!r.offline) { hasServer = true; return r; }
+      hasServer = false;
+      return key ? callDirect(key) : r;
+    });
   }
 
   function isValid(r){ return r && r.noticed && Array.isArray(r.options) && r.options.length; }
@@ -188,8 +207,8 @@
       } else if (r.offline || (r.data && r.data.error === 'no_key')) {
         state.aiAvailable = false;
         state.result = EXAMPLE_RESULT; state.picked = 1;
-        setNote(r.offline ? 'Preview: these are example suggestions. Run the Life Lift server to get real ones.'
-                          : 'Example suggestions: add your OpenAI API key to .env to get personal ones.');
+        if (r.offline) setNote('Example suggestions. Add your own OpenAI key to get personal ones.', true);
+        else setNote('Example suggestions: add your OpenAI API key to .env to get personal ones.');
       } else {
         showAlert((r.data && r.data.message) || 'Something went wrong. Please try again.');
         if (!state.result) { state.result = EXAMPLE_RESULT; state.picked = 1; }
@@ -211,7 +230,36 @@
       var bubble = $('userBubble'); bubble.parentNode.insertBefore(t, bubble.nextSibling);
     }
   }
-  function setNote(msg){ $('aiNote').textContent = msg; }
+  function setNote(msg, withKeyButton){
+    var n = $('aiNote'); n.textContent = msg;
+    if (withKeyButton) {
+      var b = el('button','link-btn','Add my key'); b.type='button';
+      b.addEventListener('click', openKeyDialog);
+      n.appendChild(document.createTextNode(' ')); n.appendChild(b);
+    }
+  }
+
+  var keyDlg = $('keyDialog');
+  function openKeyDialog(){
+    setMenu(false);
+    $('keyInput').value = store(KEY_STORE); $('modelInput').value = store(MODEL_STORE);
+    $('modelInput').placeholder = window.LifeLiftAI.DEFAULT_MODEL;
+    $('keyForget').hidden = !store(KEY_STORE);
+    keyDlg.showModal(); $('keyInput').focus();
+  }
+  $('keyBtn').addEventListener('click', openKeyDialog);
+  $('keyCancel').addEventListener('click', function(){ keyDlg.close(); });
+  $('keyForget').addEventListener('click', function(){
+    store(KEY_STORE, ''); keyDlg.close(); state.aiAvailable = null; toast('Your key was removed from this browser');
+  });
+  $('keyForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var k = $('keyInput').value.trim();
+    if (!k) { $('keyInput').focus(); return; }
+    store(KEY_STORE, k); store(MODEL_STORE, $('modelInput').value.trim());
+    keyDlg.close(); state.aiAvailable = null; toast('Key saved in this browser');
+    if (location.hash === '#lifts' && state.prompt) { $('thread').textContent=''; state.followUps=[]; runLift(); }
+  });
   function showAlert(msg){
     var old = $('aiAlert'); if (old) old.remove();
     var a = el('div','alert'); a.id='aiAlert'; a.setAttribute('role','alert');
@@ -287,7 +335,7 @@
     $('thread').appendChild(el('div','bubble',v));
     t.value='';
     if (state.aiAvailable === false) {
-      $('thread').appendChild(el('div','reply','Once the AI is connected, your updated options will show up right here.'));
+      $('thread').appendChild(el('div','reply','Add your OpenAI key (+ menu, “Your OpenAI key”) and your updated options will show up right here.'));
       return;
     }
     state.followUps.push(v);

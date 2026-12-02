@@ -210,6 +210,18 @@ svg{display:block}
   .btn-lift{margin-left:auto}
   .noticed h1{font-size:24px}
 }
+/* own-key dialog */
+.link-btn{border:0;background:none;padding:0;min-height:32px;color:var(--peach-ink);font-weight:700;text-decoration:underline;font-size:inherit}
+.key-dlg{border:0;border-radius:24px;padding:24px;width:min(460px,calc(100vw - 32px));background:var(--surface);color:var(--ink);box-shadow:0 24px 60px var(--shadow)}
+.key-dlg::backdrop{background:rgba(30,59,45,.35)}
+.key-dlg h2{margin:0 0 8px;font-size:20px;color:var(--ink-strong)}
+.key-dlg p{margin:0 0 16px;font-size:14px;color:var(--body)}
+.key-dlg .hint{margin:6px 0 16px;font-size:13px;color:var(--muted)}
+.key-dlg label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.key-dlg input{box-sizing:border-box;width:100%;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:14px;font:inherit;color:var(--ink);background:var(--bg)}
+.key-dlg input#modelInput{margin-bottom:20px}
+.key-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.key-actions .ghost{min-height:48px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink-strong);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 
@@ -326,6 +338,7 @@ svg{display:block}
             <div class="menu" id="plusMenu" hidden>
               <button type="button" id="linkCal"><svg width="20" height="20" style="color:var(--green)"><use href="#i-cal"/></svg><span><span class="t" id="linkCalT">Link Google Calendar</span><span class="s">See where your time goes</span></span></button>
               <button type="button" id="uploadBtn"><svg width="20" height="20" style="color:var(--peach-ink)"><use href="#i-upload"/></svg><span><span class="t">Upload a doc or photo</span><span class="s">Schedules, lists, notes</span></span></button>
+              <button type="button" id="keyBtn"><svg width="20" height="20" style="color:var(--butter-ink)"><use href="#i-pen"/></svg><span><span class="t">Your OpenAI key</span><span class="s">For personal suggestions</span></span></button>
             </div>
             <input type="file" id="fileInput" class="sr" multiple accept="image/*,.pdf,.doc,.docx,.txt" tabindex="-1">
           </div>
@@ -407,4 +420,23 @@ svg{display:block}
 
 <div class="toast" id="toast" role="status" hidden></div>
 
+<dialog class="key-dlg" id="keyDialog" aria-labelledby="keyTitle">
+  <form id="keyForm">
+    <h2 id="keyTitle">Use your own OpenAI key</h2>
+    <p>Life Lift sends what you share straight from this browser to OpenAI, billed to your account. Your key is saved only in this browser, never on our site.</p>
+    <label for="keyInput">OpenAI API key</label>
+    <input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…">
+    <p class="hint">Get one at <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a>. Set a monthly spending limit there too.</p>
+    <label for="modelInput">Model (optional)</label>
+    <input id="modelInput" type="text" autocomplete="off" spellcheck="false">
+    <div class="key-actions">
+      <button type="button" class="ghost" id="keyForget" hidden>Remove key</button>
+      <span style="flex:1"></span>
+      <button type="button" class="ghost" id="keyCancel">Cancel</button>
+      <button type="submit" class="btn-try">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="lift-ai.js"></script>
 <script src="app.js"></script>
