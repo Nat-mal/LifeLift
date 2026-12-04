@@ -44,6 +44,6 @@ The host gives you a public address to share. Every visitor's request is billed 
 
 ## Not built yet
 
-- **Google Calendar sign-in.** "Link Google Calendar" uses a sample week for now, and the AI sees those sample events.
+- **Google Calendar sign-in.** For now people add their calendar as an .ics file (+ menu, "Add your calendar"). In Google Calendar: Settings → Import & export → Export. Life Lift reads the next 7 days in the browser, including daily and weekly repeats.
 - **Guided setup** behind "Start setup".
-- **Saving past lifts.**
+- **Saving past lifts across devices.** Past lifts are kept in each visitor's own browser.

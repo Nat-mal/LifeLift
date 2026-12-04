@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: one shell with a persistent sidebar; home is chat-first, results switch to a warm peach ground. */
+/* Layout: one shell with a persistent sidebar; Home and results share the same order: intro + picture, content, chat box, logo. */
 :root{
   --bg:#F4F7F1; --bg-warm:#FBF3EA; --surface:#FFFFFF; --surface-warm:#FFF9F3;
   --line:#DCE8D6; --line-warm:#F1DFCC;
@@ -40,7 +40,6 @@
 html,body{margin:0}
 img{max-width:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--text);font-size:16px;line-height:1.5}
-body.warm{background:var(--bg-warm)}
 h1,h2,h3{text-wrap:balance}
 a{color:var(--green)}
 button{font:inherit;cursor:pointer}
@@ -73,6 +72,10 @@ svg{display:block}
 .upload .name{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .upload .sub{font-size:12px;color:var(--muted)}
 .upload .sub.ok{color:var(--green);font-weight:600}
+.empty{margin:0;font-size:13px;color:var(--muted);padding:4px 2px}
+.upload .x{margin-left:auto;flex:none;width:36px;height:36px;border-radius:999px;border:0;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center;padding:0}
+.upload .x svg{transform:rotate(45deg)}
+.upload .x:hover{background:var(--sage-soft);color:var(--ink-strong)}
 .past{font-size:14px;padding:10px 12px;border-radius:12px;text-decoration:none;color:var(--ink)}
 .past:hover{background:var(--sage-soft)}
 .tip{margin-top:auto;position:relative;overflow:hidden;border-radius:24px;background:var(--butter);padding:20px;display:flex;flex-direction:column;gap:10px}
@@ -133,8 +136,6 @@ svg{display:block}
 .btn-round{width:44px;height:44px;flex:none;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--green);display:flex;align-items:center;justify-content:center;padding:0}
 
 /* ---------- RESULTS ---------- */
-body.warm .bg-dots,body.warm .blob{display:none}
-.res-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;max-width:880px;width:100%;margin:0 auto}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;min-height:44px}
 .brand .mark{width:40px;height:40px;border-radius:13px}
 .brand .mark svg{width:22px;height:22px}
@@ -143,18 +144,15 @@ body.warm .bg-dots,body.warm .blob{display:none}
 .pill.ok{background:var(--mint);color:var(--mint-ink)}
 .pill.off{background:var(--peach);color:var(--peach-ink)}
 .past[aria-current]{background:var(--sage-soft);color:var(--ink-strong);font-weight:600}
-.res-main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:24px;padding-block:8px 24px}
-.res-col{max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
-.bubble{align-self:flex-end;max-width:560px;background:var(--surface);border:1px solid var(--line-warm);border-radius:24px 24px 6px 24px;padding:16px 20px;font-size:16px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.res-col{display:flex;flex-direction:column;gap:28px}
+.week-card{flex:1 1 280px;max-width:380px;background:var(--green);border-radius:28px;padding:20px;display:flex;flex-direction:column}
+.week-card:has(.week:empty){background:none;padding:0;max-width:280px}
+.week-card .res-art{width:100%;height:auto}
+.bubble{align-self:flex-end;max-width:560px;background:var(--surface);border:1px solid var(--line);border-radius:24px 24px 6px 24px;padding:16px 20px;font-size:16px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .bubble .att{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .bubble .att span{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--mint);color:var(--mint-ink)}
 .reply{align-self:flex-start;max-width:600px;background:var(--mint);color:var(--ink);border-radius:24px 24px 24px 6px;padding:14px 18px;font-size:15px}
-.noticed{background:var(--green);color:var(--on-green);border-radius:28px;padding:26px 28px;display:flex;flex-wrap:wrap;gap:28px;align-items:center}
-.noticed .txt{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:8px}
-.noticed .eyebrow{color:var(--peach-2)}
-.noticed h1{margin:0;font-family:var(--display);font-weight:700;font-size:30px;line-height:1.15;letter-spacing:-.02em}
-.noticed p{margin:0;font-size:15px;color:var(--on-green-soft)}
-.week{flex:1 1 260px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .day{display:flex;flex-direction:column;gap:6px}
 .day .col{height:110px;border-radius:12px;background:var(--green-2);display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding:6px}
 .day .work{border-radius:6px;background:var(--mint-2)}
@@ -164,9 +162,9 @@ body.warm .bg-dots,body.warm .blob{display:none}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .opts-head{display:flex;flex-direction:column;gap:6px}
 .opts-head h2{margin:0;font-family:var(--display);font-weight:700;font-size:26px;letter-spacing:-.01em;color:var(--ink-strong)}
-.opts-head p{margin:0;font-size:15px;color:var(--muted-warm)}
+.opts-head p{margin:0;font-size:15px;color:var(--muted)}
 .opts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
-.opt{background:var(--surface);border:2px solid var(--line-warm);border-radius:24px;padding:20px 22px;display:flex;flex-direction:column;gap:16px;transition:border-color .2s}
+.opt{background:var(--surface);border:2px solid var(--line);border-radius:24px;padding:20px 22px;display:flex;flex-direction:column;gap:16px;transition:border-color .2s}
 .opt.sel{border-color:var(--apricot)}
 .opt-row{display:flex;flex-wrap:wrap;align-items:center;gap:18px}
 .num{width:56px;height:56px;flex:none;border-radius:999px;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:800;font-size:24px}
@@ -178,25 +176,25 @@ body.warm .bg-dots,body.warm .blob{display:none}
 .opt-txt p{margin:0;font-size:15px;color:var(--body)}
 .btn-try{flex:none;min-height:48px;padding:0 22px;border-radius:999px;border:0;background:var(--green);color:var(--on-green);font-weight:700;font-size:15px}
 .opt.sel .btn-try{background:var(--apricot);color:#1E3B2D}
-.steps{border-top:1px dashed var(--line-warm);padding-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.steps{border-top:1px dashed var(--line);padding-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 .step{display:flex;gap:10px;align-items:flex-start;border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.4;color:var(--ink)}
 .step b{flex:none;width:24px;height:24px;border-radius:999px;background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:12px}
-.follow{margin:0;display:flex;align-items:flex-end;gap:12px;background:var(--surface);border:2px solid var(--line-warm);border-radius:28px;padding:10px}
-.follow textarea{flex:1 1 auto;min-width:0;min-height:48px;border:0;resize:none;font:inherit;font-size:16px;color:var(--ink);background:transparent;padding:12px 10px}
-.follow textarea::placeholder{color:var(--muted-warm)}
+.follow textarea{flex:1 1 auto;min-width:0;min-height:52px;border:0;resize:none;font:inherit;font-size:17px;line-height:1.45;color:var(--ink);background:transparent;padding:13px 10px}
+.follow textarea::placeholder{color:var(--muted)}
+.follow .btn-send{width:52px;height:52px}
 .btn-send{flex:none;width:48px;height:48px;border-radius:999px;border:0;background:var(--green);color:var(--on-green);display:flex;align-items:center;justify-content:center;padding:0}
-.note{margin:0;font-size:13px;color:var(--muted-warm);text-align:center}
+.note{margin:0;font-size:13px;color:var(--muted);text-align:center}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink-strong);color:var(--bg);padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;z-index:20;max-width:calc(100vw - 32px)}
 
-.res-col.loading .noticed,.res-col.loading .opts-head,.res-col.loading .opts{opacity:.45;pointer-events:none;transition:opacity .2s}
-.thinking{display:flex;align-items:center;gap:12px;align-self:flex-start;background:var(--surface);border:1px solid var(--line-warm);border-radius:24px;padding:14px 18px;font-size:15px;color:var(--muted-warm)}
+.res-col.loading .intro,.res-col.loading .opts-head,.res-col.loading .opts{opacity:.45;pointer-events:none;transition:opacity .2s}
+.thinking{display:flex;align-items:center;gap:12px;align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:14px 18px;font-size:15px;color:var(--muted)}
 .dots{display:flex;gap:5px}.dots i{width:8px;height:8px;border-radius:999px;background:var(--apricot);animation:bob 1s infinite ease-in-out}
 .dots i:nth-child(2){animation-delay:.15s;background:var(--mint-2)}.dots i:nth-child(3){animation-delay:.3s;background:var(--butter-2)}
 @keyframes bob{0%,80%,100%{transform:translateY(0);opacity:.6}40%{transform:translateY(-5px);opacity:1}}
 .alert{align-self:stretch;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:var(--peach);color:var(--peach-ink);border-radius:20px;padding:14px 18px;font-size:15px;font-weight:600}
 .alert button{min-height:44px;padding:0 18px;border-radius:999px;border:2px solid currentColor;background:transparent;color:inherit;font-weight:700}
-.tools{margin:0;font-size:13px;color:var(--muted-warm)}.tools b{color:var(--ink)}
-.noticed .week:empty{display:none}
+.tools{margin:0;font-size:13px;color:var(--muted)}.tools b{color:var(--ink)}
+.week:empty{display:none}
 @media (max-width:640px){
   .sidebar{order:2}
   .logo-band{padding:28px 24px 20px;border-radius:28px}
@@ -222,6 +220,17 @@ body.warm .bg-dots,body.warm .blob{display:none}
 
 <!-- shared icon -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="art-intro" viewBox="0 0 280 170">
+          <rect x="10" y="40" width="96" height="96" rx="30" style="fill:var(--mint)"/>
+          <circle cx="150" cy="70" r="52" style="fill:var(--peach)"/>
+          <rect x="176" y="86" width="90" height="74" rx="37" style="fill:var(--butter)"/>
+          <path d="M58 112 V64 M40 82 l18 -18 18 18" style="stroke:var(--green)" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M126 64 q12 -12 24 0 t24 0" style="stroke:var(--clay)" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <circle cx="221" cy="123" r="10" style="fill:var(--apricot)"/>
+          <circle cx="244" cy="30" r="8" style="fill:var(--leaf)"/>
+          <circle cx="112" cy="18" r="5" style="fill:var(--apricot)"/>
+          <path d="M200 20 l6 10 l-12 0 z" style="fill:var(--mint-2)"/>
+        </symbol>
   <symbol id="i-lift" viewBox="0 0 24 24"><path d="M12 20V6M6 12l6-6 6 6M5 3h14" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></g></symbol>
   <symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></g></symbol>
@@ -250,9 +259,7 @@ body.warm .bg-dots,body.warm .blob{display:none}
 
       <div class="group">
         <h2 class="eyebrow">Past lifts</h2>
-        <a class="past" href="#lifts" data-prompt="My mornings are chaos. Getting everyone out the door takes forever.">Calmer weekday mornings</a>
-        <a class="past" href="#lifts" data-prompt="I never know what to cook and end up ordering takeout.">Plan a week of dinners</a>
-        <a class="past" href="#lifts" data-prompt="I keep forgetting to reply to family texts.">Keep up with family texts</a>
+        <div id="pastList" class="group"></div>
       </div>
 
       <div class="tip">
@@ -277,17 +284,7 @@ body.warm .bg-dots,body.warm .blob{display:none}
           <h1>What would make your days a little lighter?</h1>
           <p class="lede">Tell us about your routine, link your calendar or drop in a doc. We'll come back with a few simple ways AI can take something off your plate.</p>
         </div>
-        <svg viewBox="0 0 280 170" aria-hidden="true">
-          <rect x="10" y="40" width="96" height="96" rx="30" style="fill:var(--mint)"/>
-          <circle cx="150" cy="70" r="52" style="fill:var(--peach)"/>
-          <rect x="176" y="86" width="90" height="74" rx="37" style="fill:var(--butter)"/>
-          <path d="M58 112 V64 M40 82 l18 -18 18 18" style="stroke:var(--green)" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M126 64 q12 -12 24 0 t24 0" style="stroke:var(--clay)" stroke-width="5" fill="none" stroke-linecap="round"/>
-          <circle cx="221" cy="123" r="10" style="fill:var(--apricot)"/>
-          <circle cx="244" cy="30" r="8" style="fill:var(--leaf)"/>
-          <circle cx="112" cy="18" r="5" style="fill:var(--apricot)"/>
-          <path d="M200 20 l6 10 l-12 0 z" style="fill:var(--mint-2)"/>
-        </svg>
+        <svg viewBox="0 0 280 170" aria-hidden="true"><use href="#art-intro"/></svg>
       </div>
 
       <div class="hobbies">
@@ -332,11 +329,12 @@ body.warm .bg-dots,body.warm .blob{display:none}
           <div class="plus-wrap">
             <button type="button" class="btn-plus" id="plusBtn" aria-label="Link your calendar or upload a file" aria-expanded="false" aria-controls="plusMenu"><svg width="22" height="22"><use href="#i-plus"/></svg></button>
             <div class="menu" id="plusMenu" hidden>
-              <button type="button" id="linkCal"><svg width="20" height="20" style="color:var(--green)"><use href="#i-cal"/></svg><span><span class="t" id="linkCalT">Link Google Calendar</span><span class="s">See where your time goes</span></span></button>
+              <button type="button" id="linkCal"><svg width="20" height="20" style="color:var(--green)"><use href="#i-cal"/></svg><span><span class="t" id="linkCalT">Add your calendar</span><span class="s">An .ics file from Google, Apple or Outlook</span></span></button>
               <button type="button" id="uploadBtn"><svg width="20" height="20" style="color:var(--peach-ink)"><use href="#i-upload"/></svg><span><span class="t">Upload a doc or photo</span><span class="s">Schedules, lists, notes</span></span></button>
               <button type="button" id="keyBtn"><svg width="20" height="20" style="color:var(--butter-ink)"><use href="#i-pen"/></svg><span><span class="t">Your OpenAI key</span><span class="s">For personal suggestions</span></span></button>
             </div>
             <input type="file" id="fileInput" class="sr" multiple accept="image/*,.pdf,.doc,.docx,.txt" tabindex="-1">
+            <input type="file" id="calInput" class="sr" accept=".ics,text/calendar" tabindex="-1">
           </div>
           <label for="ask" class="sr">Tell Life Lift about your day</label>
           <textarea id="ask" rows="2" placeholder="I work 9 to 5, have two kids, and evenings feel rushed. Where could AI help?"></textarea>
@@ -366,22 +364,21 @@ body.warm .bg-dots,body.warm .blob{display:none}
     </main>
 
     <!-- ================= RESULTS ================= -->
-    <main id="view-lifts" class="res-main" hidden>
-      <header class="res-head">
-        <a class="brand" href="#home"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lift"/></svg></span><b>Life Lift</b></a>
-        <span class="pill" id="calPill"></span>
-      </header>
+    <main id="view-lifts" class="home-main res-main" hidden>
       <div class="res-col">
-        <div class="bubble" id="userBubble"></div>
-
-        <section class="noticed" aria-labelledby="noticed-h">
-          <div class="txt">
-            <p class="eyebrow">What we noticed</p>
+        <div class="intro">
+          <div class="intro-text">
+            <p class="greeting">What we noticed</p>
             <h1 id="noticed-h">Your 5–7 pm is packed every weekday.</h1>
-            <p id="noticedBody">Meetings run right up to pickup, so dinner and homework all land in the same two hours.</p>
+            <p class="lede" id="noticedBody">Meetings run right up to pickup, so dinner and homework all land in the same two hours.</p>
           </div>
-          <div class="week" id="week" role="img" aria-label="This week's calendar"></div>
-        </section>
+          <div class="week-card">
+            <div class="week" id="week" role="img" aria-label="This week's calendar"></div>
+            <svg class="res-art" id="resArt" viewBox="0 0 280 170" aria-hidden="true" hidden><use href="#art-intro"/></svg>
+          </div>
+        </div>
+
+        <div class="bubble" id="userBubble"></div>
 
         <div class="opts-head">
           <h2 id="optsH">Three ways to lighten those evenings</h2>
@@ -391,12 +388,21 @@ body.warm .bg-dots,body.warm .blob{display:none}
 
         <div id="thread" style="display:flex;flex-direction:column;gap:14px"></div>
 
-        <form class="follow" id="followForm">
+        <form class="composer follow" id="followForm">
           <label for="ask2" class="sr">Ask a follow-up</label>
           <textarea id="ask2" rows="1" placeholder="Ask a follow-up, like “make option 2 vegetarian”"></textarea>
           <button type="submit" class="btn-send" aria-label="Send"><svg width="18" height="18"><use href="#i-up"/></svg></button>
         </form>
         <p class="note" id="aiNote" role="status"></p>
+      </div>
+
+      <div class="logo-band">
+        <svg width="300" height="200" viewBox="0 0 300 200" aria-hidden="true"><rect x="20" y="40" width="120" height="120" rx="36" style="fill:var(--mint)"/><rect x="100" y="0" width="120" height="120" rx="36" style="fill:var(--butter)"/><rect x="180" y="50" width="120" height="120" rx="36" style="fill:var(--peach-2)"/></svg>
+        <div class="logo">
+          <span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lift"/></svg></span>
+          <p class="wordmark">Life Lift</p>
+        </div>
+        <p class="tag">Small AI helpers for everyday life.</p>
       </div>
     </main>
   </div>

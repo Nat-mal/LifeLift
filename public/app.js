@@ -3,12 +3,8 @@
 
   // ---------- state ----------
   var state = {
-    calLinked: true,
-    files: [
-      { name: 'Work schedule.pdf', sub: 'Added Tuesday', kind: 'doc', example: true },
-      { name: 'Fridge whiteboard.jpg', sub: 'Added last week', kind: 'img', example: true },
-      { name: 'About me', sub: 'Notes you wrote', kind: 'pen', example: true }
-    ],
+    calendar: null,    // { name, events } once the person adds their own calendar file
+    files: [],
     prompt: '',
     result: null,      // what the AI (or the examples) returned
     followUps: [],
@@ -17,16 +13,6 @@
     busy: false,
     aiAvailable: null  // null = unknown, true/false after /api/status
   };
-
-  // Stand-in calendar until Google sign-in is built: same events drive the chart and the AI.
-  var SAMPLE_CALENDAR = [
-    { day:'Mon', start:'9:00', end:'17:00', title:'Work' }, { day:'Mon', start:'17:15', end:'17:45', title:'School pickup' }, { day:'Mon', start:'18:00', end:'19:00', title:'Soccer practice' },
-    { day:'Tue', start:'8:30', end:'17:30', title:'Work (client meetings)' }, { day:'Tue', start:'17:45', end:'18:15', title:'School pickup' },
-    { day:'Wed', start:'9:00', end:'16:30', title:'Work' }, { day:'Wed', start:'17:00', end:'17:30', title:'School pickup' }, { day:'Wed', start:'18:00', end:'19:00', title:'Piano lesson' },
-    { day:'Thu', start:'8:30', end:'17:30', title:'Work (team review)' }, { day:'Thu', start:'17:45', end:'18:15', title:'School pickup' },
-    { day:'Fri', start:'9:00', end:'16:00', title:'Work' }, { day:'Fri', start:'16:30', end:'17:00', title:'School pickup' }
-  ];
-  var DAYS = ['Mon','Tue','Wed','Thu','Fri'];
 
   var EXAMPLE_RESULT = {
     noticed: { title: 'Your 5–7 pm is packed every weekday.', body: 'Meetings run right up to pickup, so dinner and homework all land in the same two hours.' },
@@ -52,7 +38,66 @@
   function icon(id, size){ var s=document.createElementNS('http://www.w3.org/2000/svg','svg'); s.setAttribute('width',size||20); s.setAttribute('height',size||20); s.setAttribute('aria-hidden','true'); var u=document.createElementNS('http://www.w3.org/2000/svg','use'); u.setAttribute('href','#'+id); s.appendChild(u); return s; }
   var toastTimer;
   function toast(msg){ var t=$('toast'); t.textContent=msg; t.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.hidden=true; },2800); }
-  function toMin(t){ var p=t.split(':'); return (+p[0])*60+(+p[1]||0); }
+
+  // ---------- calendar: the person's own .ics file (Google, Apple, Outlook all export one) ----------
+  var DAY_MS = 86400000, WD = ['SU','MO','TU','WE','TH','FR','SA'];
+  function startOfToday(){ var d=new Date(); d.setHours(0,0,0,0); return d; }
+  function icsDate(v){
+    var m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(v.trim());
+    if (!m) return null;
+    if (!m[4]) return { date:new Date(+m[1], m[2]-1, +m[3]), allDay:true };
+    if (m[7]) return { date:new Date(Date.UTC(+m[1], m[2]-1, +m[3], +m[4], +m[5], +(m[6]||0))), allDay:false };
+    return { date:new Date(+m[1], m[2]-1, +m[3], +m[4], +m[5], +(m[6]||0)), allDay:false }; // TZID times read as local time
+  }
+  function icsDuration(v){
+    var m = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec((v||'').trim());
+    return m ? ((+m[1]||0)*7*DAY_MS + (+m[2]||0)*DAY_MS + (+m[3]||0)*3600000 + (+m[4]||0)*60000 + (+m[5]||0)*1000) : 0;
+  }
+  function unescapeIcs(t){ return t.replace(/\\n/gi,' ').replace(/\\([,;\\])/g,'$1').trim(); }
+
+  // Events from the file that fall in the next 7 days, with simple daily/weekly repeats expanded.
+  function parseIcs(text){
+    var lines = text.replace(/\r\n?/g,'\n').replace(/\n[ \t]/g,'').split('\n');
+    var from = startOfToday(), to = new Date(from.getTime() + 7*DAY_MS), out = [], ev = null;
+    lines.forEach(function(line){
+      if (line === 'BEGIN:VEVENT') { ev = {}; return; }
+      if (line === 'END:VEVENT') { if (ev) addEvent(ev); ev = null; return; }
+      if (!ev) return;
+      var i = line.indexOf(':'); if (i < 0) return;
+      var key = line.slice(0, i).split(';')[0].toUpperCase(), val = line.slice(i + 1);
+      if (key === 'DTSTART' || key === 'DTEND' || key === 'SUMMARY' || key === 'RRULE' || key === 'DURATION' || key === 'STATUS') ev[key] = val;
+    });
+    function addEvent(e){
+      if ((e.STATUS||'').toUpperCase() === 'CANCELLED') return;
+      var st = e.DTSTART && icsDate(e.DTSTART); if (!st) return;
+      var en = e.DTEND && icsDate(e.DTEND);
+      var len = en ? en.date - st.date : (icsDuration(e.DURATION) || (st.allDay ? DAY_MS : 3600000));
+      var title = unescapeIcs(e.SUMMARY || 'Busy');
+      var push = function(d){ var end = new Date(d.getTime() + len); if (end > from && d < to) out.push({ start:d, end:end, allDay:st.allDay, title:title }); };
+      if (!e.RRULE) { push(st.date); return; }
+      var r = {}; e.RRULE.split(';').forEach(function(kv){ var p = kv.split('='); r[p[0].toUpperCase()] = p[1]; });
+      var freq = r.FREQ, step = Math.max(1, +r.INTERVAL || 1), until = r.UNTIL ? icsDate(r.UNTIL) : null, count = +r.COUNT || Infinity;
+      if (freq !== 'DAILY' && freq !== 'WEEKLY') { push(st.date); return; }   // other repeats: first one only
+      var byday = (r.BYDAY || '').split(',').filter(Boolean).map(function(x){ return WD.indexOf(x.slice(-2)); });
+      var weekStart = new Date(st.date); weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+      var n = 0;
+      for (var d = new Date(st.date); d < to && n < count; d.setDate(d.getDate() + 1)) {
+        if (until && d > until.date) break;
+        var days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(st.date.getFullYear(), st.date.getMonth(), st.date.getDate())) / DAY_MS);
+        var hit;
+        if (freq === 'DAILY') hit = days % step === 0;
+        else {
+          var week = Math.floor(Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - weekStart) / DAY_MS) / 7);
+          hit = week % step === 0 && (byday.length ? byday.indexOf(d.getDay()) > -1 : d.getDay() === st.date.getDay());
+        }
+        if (hit) { n++; push(new Date(d)); }
+      }
+    }
+    return out.sort(function(a, b){ return a.start - b.start; }).slice(0, 80);
+  }
+
+  function fmtTime(d){ return d.toLocaleTimeString([], { hour:'numeric', minute:'2-digit' }); }
+  function fmtDay(d){ return d.toLocaleDateString([], { weekday:'short', month:'short', day:'numeric' }); }
 
   // ---------- file reading (kept in the browser until "Lift me") ----------
   var TEXT_TYPES = /^(text\/|application\/json)/;
@@ -86,22 +131,34 @@
   var h=new Date().getHours();
   $('greeting').textContent = h<12 ? 'Good morning' : h<18 ? 'Good afternoon' : 'Good evening';
 
+  function removeBtn(label, onClick){
+    var b=el('button','x'); b.type='button'; b.setAttribute('aria-label', label);
+    b.appendChild(icon('i-plus',16)); b.addEventListener('click', onClick); return b;
+  }
   function renderUploads(){
     var box=$('uploads'); box.textContent='';
-    var cal=el('div','upload'+(state.calLinked?' on':''));
-    var ic=el('span','ic green'); ic.appendChild(icon('i-cal')); cal.appendChild(ic);
-    var m=el('span','meta'); m.appendChild(el('span','name','Google Calendar'));
-    m.appendChild(el('span','sub'+(state.calLinked?' ok':''), state.calLinked?'Linked (sample week)':'Not linked'));
-    cal.appendChild(m); box.appendChild(cal);
-    state.files.forEach(function(f){
+    if (state.calendar) {
+      var cal=el('div','upload on');
+      var ic=el('span','ic green'); ic.appendChild(icon('i-cal')); cal.appendChild(ic);
+      var m=el('span','meta'); m.appendChild(el('span','name', state.calendar.name));
+      var n=state.calendar.events.length;
+      m.appendChild(el('span','sub ok', n ? n+' event'+(n===1?'':'s')+' this week' : 'No events in the next 7 days'));
+      cal.appendChild(m);
+      cal.appendChild(removeBtn('Remove your calendar', function(){ state.calendar=null; renderUploads(); toast('Calendar removed'); }));
+      box.appendChild(cal);
+    }
+    state.files.forEach(function(f, idx){
       var row=el('div','upload');
-      var i=el('span','ic '+(f.kind==='pen'?'green':'orange')); i.appendChild(icon('i-'+f.kind)); row.appendChild(i);
+      var i=el('span','ic orange'); i.appendChild(icon('i-'+f.kind)); row.appendChild(i);
       var mm=el('span','meta'); mm.appendChild(el('span','name',f.name)); mm.appendChild(el('span','sub',f.sub)); row.appendChild(mm);
+      row.appendChild(removeBtn('Remove '+f.name, function(){ state.files.splice(idx,1); renderUploads(); toast('Removed '+f.name); }));
       box.appendChild(row);
     });
-    $('linkCalT').textContent = state.calLinked ? 'Unlink Google Calendar' : 'Link Google Calendar';
-    var p=$('calPill'); p.textContent=''; p.className='pill '+(state.calLinked?'ok':'off');
-    p.appendChild(icon('i-cal',16)); p.appendChild(document.createTextNode(state.calLinked?'Calendar linked':'Calendar not linked'));
+    if (!state.calendar && !state.files.length) {
+      var empty=el('p','empty','Nothing added yet. Use the + button to add your calendar, a doc or a photo.');
+      box.appendChild(empty);
+    }
+    $('linkCalT').textContent = state.calendar ? 'Replace your calendar' : 'Add your calendar';
   }
 
   var plusBtn=$('plusBtn'), menu=$('plusMenu');
@@ -109,9 +166,21 @@
   plusBtn.addEventListener('click', function(e){ e.stopPropagation(); setMenu(menu.hidden); });
   document.addEventListener('click', function(e){ if(!menu.hidden && !menu.contains(e.target)) setMenu(false); });
   document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !menu.hidden){ setMenu(false); plusBtn.focus(); } });
-  $('linkCal').addEventListener('click', function(){
-    state.calLinked=!state.calLinked; renderUploads(); setMenu(false);
-    toast(state.calLinked?'Google Calendar linked (sample week)':'Google Calendar unlinked');
+  $('linkCal').addEventListener('click', function(){ setMenu(false); $('calInput').click(); });
+  $('calInput').addEventListener('change', function(){
+    var input=this, f=input.files[0]; if(!f) return;
+    var r=new FileReader();
+    r.onload=function(){
+      var text=String(r.result);
+      if (text.indexOf('BEGIN:VCALENDAR') < 0) { toast('That file isn’t a calendar. Choose an .ics file.'); input.value=''; return; }
+      var events=parseIcs(text);
+      state.calendar={ name:f.name.replace(/\.ics$/i,'') || 'Your calendar', events:events };
+      renderUploads();
+      toast(events.length ? 'Added '+events.length+' event'+(events.length===1?'':'s')+' from the next 7 days' : 'Calendar added, but it has no events in the next 7 days');
+      input.value='';
+    };
+    r.onerror=function(){ toast('Couldn’t read that file. Try exporting it again.'); input.value=''; };
+    r.readAsText(f);
   });
   $('uploadBtn').addEventListener('click', function(){ setMenu(false); $('fileInput').click(); });
   $('fileInput').addEventListener('change', function(){
@@ -126,9 +195,25 @@
   document.querySelectorAll('[data-fill]').forEach(function(b){
     b.addEventListener('click', function(){ var t=$('ask'); t.value=b.getAttribute('data-fill'); t.focus(); });
   });
-  document.querySelectorAll('[data-prompt]').forEach(function(a){
-    a.addEventListener('click', function(e){ e.preventDefault(); startLift(a.getAttribute('data-prompt'), a); });
-  });
+  // Past lifts: the person's own, saved in this browser only.
+  var PAST_STORE='lifelift.pastLifts';
+  function loadPast(){ try { var v=JSON.parse(localStorage.getItem(PAST_STORE)||'[]'); return Array.isArray(v)?v.filter(function(x){ return x && typeof x.prompt==='string'; }):[]; } catch(e){ return []; } }
+  function savePast(list){ try { localStorage.setItem(PAST_STORE, JSON.stringify(list.slice(0,6))); } catch(e){} }
+  function rememberLift(prompt){
+    var list=loadPast().filter(function(x){ return x.prompt!==prompt; });
+    list.unshift({ prompt:prompt }); savePast(list); renderPast(prompt);
+  }
+  function renderPast(current){
+    var box=$('pastList'); box.textContent='';
+    var list=loadPast();
+    if(!list.length){ box.appendChild(el('p','empty','Your lifts will show up here.')); return; }
+    list.forEach(function(x){
+      var a=el('a','past', x.prompt.length>42 ? x.prompt.slice(0,40).trim()+'…' : x.prompt); a.href='#lifts'; a.title=x.prompt;
+      if (current && x.prompt===current) a.setAttribute('aria-current','page');
+      a.addEventListener('click', function(e){ e.preventDefault(); startLift(x.prompt); });
+      box.appendChild(a);
+    });
+  }
   $('newLift').addEventListener('click', function(){
     $('ask').value=''; state.result=null; state.followUps=[]; $('thread').textContent=''; markPast(null);
     location.hash='home'; $('ask').focus();
@@ -150,8 +235,10 @@
   function payload(){
     return {
       prompt: state.prompt,
-      calendar: state.calLinked ? SAMPLE_CALENDAR : [],
-      files: state.files.filter(function(f){ return !f.example; }).map(function(f){ return { name:f.name, text:f.text, image:f.image }; }),
+      calendar: state.calendar ? state.calendar.events.map(function(e){
+        return { day: fmtDay(e.start), start: e.allDay ? 'all day' : fmtTime(e.start), end: e.allDay ? '' : fmtTime(e.end), title: e.title };
+      }) : [],
+      files: state.files.map(function(f){ return { name:f.name, text:f.text, image:f.image }; }),
       followUps: state.followUps,
       previous: state.followUps.length && state.result ? { options: state.result.options.map(function(o){ return { title:o.title }; }) } : null
     };
@@ -188,13 +275,10 @@
 
   function isValid(r){ return r && r.noticed && Array.isArray(r.options) && r.options.length; }
 
-  function markPast(link){
-    document.querySelectorAll('.past').forEach(function(x){ x.removeAttribute('aria-current'); });
-    if (link) link.setAttribute('aria-current','page');
-  }
+  function markPast(){ renderPast(null); }
 
-  function startLift(prompt, pastLink){
-    markPast(pastLink);
+  function startLift(prompt){
+    rememberLift(prompt);
     state.prompt = prompt; state.followUps = []; state.result = null; state.picked = null;
     $('thread').textContent='';
     if (location.hash !== '#lifts') location.hash = 'lifts'; else route();
@@ -280,29 +364,38 @@
   function renderBubble(){
     var b=$('userBubble'); b.textContent=state.prompt || $('ask').placeholder;
     var att=el('div','att');
-    if(state.calLinked) att.appendChild(el('span',null,'Google Calendar'));
+    if(state.calendar) att.appendChild(el('span',null,state.calendar.name));
     state.files.filter(function(f){ return f.fresh; }).forEach(function(f){ att.appendChild(el('span',null,f.name)); });
     if(att.childNodes.length) b.appendChild(att);
   }
 
+  // Next 7 days from the person's calendar: daytime hours (6 am–5 pm) and evening hours (5–10 pm) booked.
+  function overlapMin(e, day, fromH, toH){
+    if (e.allDay) return 0;
+    var a = new Date(day); a.setHours(fromH,0,0,0); var b = new Date(day); b.setHours(toH,0,0,0);
+    return Math.max(0, (Math.min(e.end, b) - Math.max(e.start, a)) / 60000);
+  }
   function renderWeek(){
     var w=$('week'); w.textContent='';
-    if(!state.calLinked) return;
-    var label=[];
-    DAYS.forEach(function(d){
-      var evs=SAMPLE_CALENDAR.filter(function(e){ return e.day===d; });
-      var work=evs.filter(function(e){ return /work/i.test(e.title); }).reduce(function(s,e){ return s+toMin(e.end)-toMin(e.start); },0);
-      var eve=evs.filter(function(e){ return toMin(e.start)>=17*60-30 && !/work/i.test(e.title); }).reduce(function(s,e){ return s+toMin(e.end)-toMin(e.start); },0);
-      var day=el('div','day'), col=el('div','col');
-      var wk=el('i','work'); wk.style.height=Math.round(work/540*64)+'px';
-      var ev=el('i','eve'); ev.style.height=Math.max(6,Math.round(eve/120*34))+'px';
-      col.appendChild(wk); col.appendChild(ev); day.appendChild(col); day.appendChild(el('span',null,d)); w.appendChild(day);
-      label.push(d+': '+Math.round(work/60)+' h work, '+eve+' min of evening plans');
-    });
+    var hasCal = !!(state.calendar && state.calendar.events.length);
+    $('resArt').toggleAttribute('hidden', hasCal);
+    if(!hasCal) return;
+    var label=[], today=startOfToday();
+    for (var k=0; k<7; k++) {
+      var day=new Date(today.getTime()+k*DAY_MS), name=day.toLocaleDateString([], { weekday:'short' });
+      var dayMin=0, eveMin=0;
+      state.calendar.events.forEach(function(e){ dayMin+=overlapMin(e,day,6,17); eveMin+=overlapMin(e,day,17,22); });
+      dayMin=Math.min(dayMin,660); eveMin=Math.min(eveMin,300);
+      var col=el('div','col'), d=el('div','day');
+      var wk=el('i','work'); wk.style.height=Math.round(dayMin/660*64)+'px';
+      var ev=el('i','eve'); ev.style.height=Math.round(eveMin/300*34)+'px';
+      col.appendChild(wk); col.appendChild(ev); d.appendChild(col); d.appendChild(el('span',null,name)); w.appendChild(d);
+      label.push(name+': '+Math.round(dayMin/60*10)/10+' h daytime, '+Math.round(eveMin/60*10)/10+' h evening');
+    }
     var lg=el('div','legend'); lg.setAttribute('aria-hidden','true');
-    [['var(--mint-2)','Work'],['var(--apricot)','After-work plans']].forEach(function(x){ var s=el('span'); var i=el('i'); i.style.background=x[0]; s.appendChild(i); s.appendChild(document.createTextNode(x[1])); lg.appendChild(s); });
+    [['var(--mint-2)','Daytime'],['var(--apricot)','Evenings']].forEach(function(x){ var s=el('span'); var i=el('i'); i.style.background=x[0]; s.appendChild(i); s.appendChild(document.createTextNode(x[1])); lg.appendChild(s); });
     w.appendChild(lg);
-    w.setAttribute('aria-label','Your week: '+label.join('; '));
+    w.setAttribute('aria-label','Your next 7 days: '+label.join('; '));
   }
 
   function renderResults(){
@@ -365,7 +458,6 @@
     var v = location.hash==='#lifts' ? 'lifts' : 'home';
     $('view-home').hidden = v!=='home';
     $('view-lifts').hidden = v!=='lifts';
-    document.body.classList.toggle('warm', v==='lifts');
     if(v==='lifts'){
       if(!state.result && !state.busy){ state.prompt = state.prompt || $('ask').placeholder; renderBubble(); runLift(); }
       else { renderBubble(); renderResults(); }
@@ -374,5 +466,5 @@
   }
   window.addEventListener('hashchange', route);
 
-  renderUploads(); renderQuote(); route();
+  renderUploads(); renderPast(null); renderQuote(); route();
 })();
