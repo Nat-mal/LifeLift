@@ -43,6 +43,47 @@
     }
   };
 
+  // A step-by-step setup guide for one idea the person picked.
+  var SETUP_SCHEMA = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['title', 'intro', 'minutes', 'tools', 'steps', 'check_in'],
+    properties: {
+      title: { type: 'string', description: 'Name of what they are setting up, under 55 characters.' },
+      intro: { type: 'string', description: 'One or two warm sentences on what they will have when done, using their details.' },
+      minutes: { type: 'integer', minimum: 1, maximum: 120, description: 'Realistic total minutes to finish every step.' },
+      tools: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'string', description: 'A free or common tool or app they need, e.g. "ChatGPT (free)", "Google Calendar".' } },
+      steps: {
+        type: 'array', minItems: 3, maxItems: 7,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['title', 'detail', 'copy_label', 'copy_text', 'link_label', 'link_url'],
+          properties: {
+            title: { type: 'string', description: 'One action in a few words, starting with a verb, under 50 characters.' },
+            detail: { type: 'string', description: 'Exactly what to tap, type or choose, in plain words, 1–3 sentences.' },
+            copy_label: { type: 'string', description: 'Label for text to copy, like "Message to paste into ChatGPT". Empty string if this step has none.' },
+            copy_text: { type: 'string', description: 'Ready-to-paste text with their own details already filled in (a prompt, a message, a list). No placeholders in brackets. Empty string if none.' },
+            link_label: { type: 'string', description: 'Short label for a link, like "Open ChatGPT". Empty string if none.' },
+            link_url: { type: 'string', description: 'Only the official home page of a well-known service (https://chatgpt.com, https://claude.ai, https://gemini.google.com, https://calendar.google.com). Empty string if none.' }
+          }
+        }
+      },
+      check_in: { type: 'string', description: 'One or two sentences on how they will know it is working and when to adjust it.' }
+    }
+  };
+
+  var SETUP_PROMPT = 'You are Life Lift, a warm, calm guide for people who have never used AI.\n' +
+    'The person picked one idea and wants to set it up now. Write a step-by-step setup guide made for them.\n' +
+    'Rules:\n' +
+    '- Write for a beginner: plain everyday words, no tech jargon. Say exactly where to tap or what to type.\n' +
+    '- Use what they shared (routine, calendar, files, photos) and fill in their real details; never use placeholders like [name].\n' +
+    '- Prefer free tools they likely already have. One action per step, in the order they do them.\n' +
+    '- Where an AI assistant helps, give a ready-to-paste message in copy_text that already includes their details.\n' +
+    '- Remind them not to paste passwords or bank details into any AI.\n' +
+    '- Never give medical, legal or financial advice.\n' +
+    '- Only link to official home pages of well-known services; otherwise leave link fields empty.';
+
   var SYSTEM_PROMPT = 'You are Life Lift, a warm, calm guide for people who have never used AI.\n' +
     'Read what the person shares about their life (text, calendar, files, photos) and suggest exactly three\n' +
     'simple, realistic ways AI tools could take something off their plate.\n' +
@@ -74,7 +115,11 @@
     if (o.previous) {
       text += '\n\nYou previously suggested:\n' + o.previous.options.map(function (p, i) { return (i + 1) + '. ' + p.title; }).join('\n');
     }
-    if (o.followUps.length) {
+    if (o.option) {
+      text += '\n\nI picked this idea and want to set it up now:\n' + o.option.title + '\n' + (o.option.body || '') +
+        (o.option.tools ? '\nWorks with: ' + o.option.tools : '') +
+        (o.option.steps && o.option.steps.length ? '\nFirst steps you mentioned: ' + o.option.steps.join('; ') : '');
+    } else if (o.followUps.length) {
       text += '\n\nMy follow-up requests (newest last):\n' + o.followUps.map(function (f) { return '- ' + f; }).join('\n');
       text += '\nUpdate the three options to reflect these requests.';
     }
@@ -85,25 +130,40 @@
     return parts;
   }
 
-  // body: { prompt, calendar, files, followUps, previous } as sent by the page.
+  function cleanOption(o) {
+    if (!o || typeof o.title !== 'string') return null;
+    return {
+      title: o.title.slice(0, 200), body: String(o.body || '').slice(0, 600), tools: String(o.tools || '').slice(0, 200),
+      steps: Array.isArray(o.steps) ? o.steps.slice(0, 5).map(function (x) { return String(x).slice(0, 120); }) : []
+    };
+  }
+
+  // body: { prompt, calendar, files, followUps, previous } as sent by the page,
+  // plus { mode: 'setup', option } when the person asks for a setup guide for one idea.
   function buildRequest(body, model) {
     var prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 4000) : '';
     if (!prompt) throw AIError(400, 'empty', 'Tell us a little about your day first.');
+    var setup = body.mode === 'setup';
+    var option = setup ? cleanOption(body.option) : null;
+    if (setup && !option) throw AIError(400, 'no_option', 'Pick an idea to set up first.');
     return {
       model: model || DEFAULT_MODEL,
       input: [
-        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'system', content: setup ? SETUP_PROMPT : SYSTEM_PROMPT },
         {
           role: 'user', content: buildUserContent({
             prompt: prompt,
             calendar: Array.isArray(body.calendar) ? body.calendar.slice(0, 60) : [],
             files: Array.isArray(body.files) ? body.files.slice(0, 10) : [],
             followUps: Array.isArray(body.followUps) ? body.followUps.slice(-6).map(function (s) { return String(s).slice(0, 1000); }) : [],
-            previous: body.previous && Array.isArray(body.previous.options) ? body.previous : null
+            previous: !setup && body.previous && Array.isArray(body.previous.options) ? body.previous : null,
+            option: option
           })
         }
       ],
-      text: { format: { type: 'json_schema', name: 'life_lift', strict: true, schema: LIFT_SCHEMA } }
+      text: { format: setup
+        ? { type: 'json_schema', name: 'life_lift_setup', strict: true, schema: SETUP_SCHEMA }
+        : { type: 'json_schema', name: 'life_lift', strict: true, schema: LIFT_SCHEMA } }
     };
   }
 

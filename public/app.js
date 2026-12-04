@@ -4,6 +4,7 @@
   // ---------- state ----------
   var state = {
     calendar: null,    // { name, events } once the person adds their own calendar file
+    setupBusy: false,
     messages: [],
     files: [],
     prompt: '',
@@ -24,6 +25,38 @@
       { title:'Protect a calm hour after pickup', body:'AI suggests moving meetings out of 5–6 pm and drafts polite reschedule notes you can send with one tap.', tools:'Google Calendar, email', steps:['Review meetings that overlap','Edit the draft notes','Send, or save for later'] }
     ]
   };
+  var EXAMPLE_SETUPS = [
+    { title:'Your 4:30 evening plan', intro:'Each weekday afternoon you’ll get a short plan for the evening: pickups, dinner, and one thing you can let go of.', minutes:10,
+      tools:['ChatGPT (free)','Your phone’s reminders'],
+      steps:[
+        { title:'Open ChatGPT', detail:'Go to chatgpt.com on your phone or computer and sign up with your email. The free plan is enough.', copy_label:'', copy_text:'', link_label:'Open ChatGPT', link_url:'https://chatgpt.com' },
+        { title:'Tell it about your evenings', detail:'Paste this message and send it. Change anything that isn’t right for your family.', copy_label:'Message to paste into ChatGPT',
+          copy_text:'I work 9 to 5 and have two kids. Evenings feel rushed. Every afternoon I’ll paste tomorrow’s schedule here. Reply with a short evening plan: who does pickup, a 20-minute dinner idea, and one thing I can skip. Keep it under 6 lines.', link_label:'', link_url:'' },
+        { title:'Set a 4:30 reminder', detail:'Open your phone’s Reminders or Clock app and make a daily weekday reminder at 4:30 pm called “Plan tonight”.', copy_label:'', copy_text:'', link_label:'', link_url:'' },
+        { title:'Paste tomorrow’s schedule', detail:'When the reminder pops up, open the same ChatGPT chat and paste what’s on tomorrow. Read the plan and keep what helps.', copy_label:'', copy_text:'', link_label:'', link_url:'' }
+      ],
+      check_in:'After a week, ask ChatGPT “What should we change about these plans?” and adjust the time of the reminder if 4:30 is too early or late.' },
+    { title:'Dinners from your fridge', intro:'Take one photo and get three quick dinners plus a shopping list sorted the way the store is laid out.', minutes:8,
+      tools:['ChatGPT (free)','Your phone camera'],
+      steps:[
+        { title:'Open ChatGPT on your phone', detail:'Use the ChatGPT app or chatgpt.com. You can add photos with the + or paperclip button next to the message box.', copy_label:'', copy_text:'', link_label:'Open ChatGPT', link_url:'https://chatgpt.com' },
+        { title:'Take a photo of your fridge', detail:'Open the fridge, step back so most shelves show, and tap + then Camera in ChatGPT.', copy_label:'', copy_text:'', link_label:'', link_url:'' },
+        { title:'Ask for three dinners', detail:'Send the photo with this message.', copy_label:'Message to send with the photo',
+          copy_text:'Here’s what’s in my fridge. Suggest three dinners I can make in 20 minutes for two adults and two kids, using mostly what you see. Then give me a short shopping list for anything missing, grouped by produce, dairy, meat and pantry.', link_label:'', link_url:'' },
+        { title:'Pick tonight’s dinner', detail:'Choose one and ask “Give me the steps for dinner 1” to get a simple recipe.', copy_label:'', copy_text:'', link_label:'', link_url:'' }
+      ],
+      check_in:'If the ideas don’t suit your family, tell ChatGPT what everyone likes and dislikes once, and it will use that in the same chat.' },
+    { title:'A calm hour after pickup', intro:'Find the meetings that crowd 5–6 pm and send polite notes to move them, so the hour after pickup stays free.', minutes:15,
+      tools:['Google Calendar','ChatGPT (free)'],
+      steps:[
+        { title:'Open your calendar', detail:'Open Google Calendar and switch to Week view. Look for anything between 5 and 6 pm.', copy_label:'', copy_text:'', link_label:'Open Google Calendar', link_url:'https://calendar.google.com' },
+        { title:'Block 5 to 6 pm', detail:'Create an event called “Family time” from 5 to 6 pm, set it to repeat every weekday, and mark it Busy.', copy_label:'', copy_text:'', link_label:'', link_url:'' },
+        { title:'Draft the reschedule notes', detail:'Open ChatGPT and paste this, adding the names of the meetings you found.', copy_label:'Message to paste into ChatGPT',
+          copy_text:'Write short, friendly messages asking to move these meetings to earlier in the day because I now leave at 5 for school pickup: ', link_label:'Open ChatGPT', link_url:'https://chatgpt.com' },
+        { title:'Send them', detail:'Copy each draft into an email or chat to the organizer, edit anything that doesn’t sound like you, and send.', copy_label:'', copy_text:'', link_label:'', link_url:'' }
+      ],
+      check_in:'Next week, check whether 5–6 pm stayed clear. If something new lands there, decline it with a note that you’re off after 5.' }
+  ];
   var TONES = ['mint','peach','butter'];
 
   var QUOTES = [
@@ -297,8 +330,8 @@
   });
 
   // ---------- AI ----------
-  function payload(){
-    return {
+  function payload(extra){
+    var body = {
       prompt: state.prompt,
       calendar: state.calendar ? state.calendar.events.map(function(e){
         return { day: fmtDay(e.start), start: e.allDay ? 'all day' : fmtTime(e.start), end: e.allDay ? '' : fmtTime(e.end), title: e.title };
@@ -307,6 +340,8 @@
       followUps: state.followUps,
       previous: state.followUps.length && state.result ? { options: state.result.options.map(function(o){ return { title:o.title }; }) } : null
     };
+    if (extra) Object.keys(extra).forEach(function(k){ body[k]=extra[k]; });
+    return body;
   }
 
   // ---------- your own OpenAI key (used when there is no Life Lift server, e.g. on GitHub Pages) ----------
@@ -314,8 +349,8 @@
   function store(k, v){ try { if (v === undefined) return localStorage.getItem(k) || ''; if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch(e) { return ''; } }
   var hasServer = null; // null = not checked yet
 
-  function callServer(){
-    return fetch('api/lift', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload()) })
+  function callServer(body){
+    return fetch('api/lift', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body) })
       .then(function(res){
         var isJSON = (res.headers.get('content-type')||'').indexOf('application/json') > -1;
         if (!isJSON) return { ok:false, offline:true };              // no server (e.g. GitHub Pages)
@@ -323,22 +358,23 @@
       })
       .catch(function(){ return { ok:false, offline:true }; });
   }
-  function callDirect(key){
-    return window.LifeLiftAI.ask(payload(), { apiKey:key, model:store(MODEL_STORE), keyHint:'the key you added (+ menu, “Your OpenAI key”)' })
+  function callDirect(key, body){
+    return window.LifeLiftAI.ask(body, { apiKey:key, model:store(MODEL_STORE), keyHint:'the key you added (+ menu, “Your OpenAI key”)' })
       .then(function(data){ return { ok:true, data:data, direct:true }; })
       .catch(function(err){ return { ok:false, direct:true, data:{ error:err.code || 'openai', message:err.message } }; });
   }
-  function callAI(){
-    var key = store(KEY_STORE);
-    if (hasServer === false && key) return callDirect(key);
-    return callServer().then(function(r){
+  function callAI(extra){
+    var key = store(KEY_STORE), body = payload(extra);
+    if (hasServer === false && key) return callDirect(key, body);
+    return callServer(body).then(function(r){
       if (!r.offline) { hasServer = true; return r; }
       hasServer = false;
-      return key ? callDirect(key) : r;
+      return key ? callDirect(key, body) : r;
     });
   }
 
   function isValid(r){ return r && r.noticed && Array.isArray(r.options) && r.options.length; }
+  function isGuide(g){ return g && typeof g.title === 'string' && Array.isArray(g.steps) && g.steps.length; }
 
   function markPast(){ renderPast(null); }
 
@@ -358,6 +394,34 @@
     state.messages = [userMsg(prompt)];
     if (location.hash !== '#lifts') location.hash = 'lifts'; else route();
     runLift();
+  }
+
+  function startSetup(m, i){
+    if (state.busy) return;
+    var o = m.result.options[i];
+    state.messages.push({ role:'user', text:'Help me set up “'+o.title+'”', att:[] });
+    state.messages = state.messages.filter(function(x){ return x.role !== 'error'; });
+    if (m.result === EXAMPLE_RESULT && state.aiAvailable === false) {
+      state.messages.push({ role:'setup', guide:EXAMPLE_SETUPS[i], done:[], example:true });
+      renderThread(true); return;
+    }
+    state.setupBusy = true; setBusy(true);
+    callAI({ mode:'setup', option:o }).then(function(r){
+      state.setupBusy = false;
+      if (r.ok && isGuide(r.data)) {
+        state.aiAvailable = true;
+        state.messages.push({ role:'setup', guide:r.data, done:[] });
+      } else if ((r.offline || (r.data && r.data.error === 'no_key')) && m.result === EXAMPLE_RESULT) {
+        state.aiAvailable = false;
+        state.messages.push({ role:'setup', guide:EXAMPLE_SETUPS[i], done:[], example:true });
+      } else if (r.offline || (r.data && r.data.error === 'no_key')) {
+        state.aiAvailable = false;
+        state.messages.push({ role:'say', text:'Add your OpenAI key and I’ll write a setup guide made for you.', keyButton:true });
+      } else {
+        state.messages.push({ role:'error', text:(r.data && r.data.message) || 'Something went wrong. Please try again.', retry:function(){ state.messages.pop(); state.messages.pop(); startSetup(m, i); } });
+      }
+      setBusy(false);
+    });
   }
 
   function runLift(){
@@ -457,10 +521,10 @@
       var tx=el('div','opt-txt'); tx.appendChild(el('h3',null,o.title)); tx.appendChild(el('p',null,o.body));
       if(o.tools){ var tl=el('p','tools'); tl.appendChild(el('b',null,'Works with: ')); tl.appendChild(document.createTextNode(o.tools)); tx.appendChild(tl); }
       row.appendChild(tx);
-      var btn=el('button','btn-try', sel?'Start setup':'Try this'); btn.type='button';
+      var btn=el('button','btn-try', sel?'Set it up':'Try this'); btn.type='button';
       btn.setAttribute('aria-expanded', sel); btn.setAttribute('aria-controls',sid);
       btn.addEventListener('click', function(){
-        if(sel){ toast('Guided setup for “'+o.title+'” is coming soon'); return; }
+        if(sel){ startSetup(m, i); return; }
         m.picked=i; renderThread(false);
         var nb=document.querySelector('[aria-controls="'+sid+'"]'); if(nb) nb.focus();
       });
@@ -470,6 +534,63 @@
       li.appendChild(st); ol.appendChild(li);
     });
     return ol;
+  }
+
+  function copyText(text, btn){
+    function done(){ var t=btn.textContent; btn.textContent='Copied'; setTimeout(function(){ btn.textContent=t; }, 1600); }
+    function fallback(){ var pre=btn.parentNode.querySelector('.copy-text'); var r=document.createRange(); r.selectNodeContents(pre); var sel=getSelection(); sel.removeAllRanges(); sel.addRange(r); toast('Text selected. Press Ctrl+C or ⌘C to copy.'); }
+    try { navigator.clipboard.writeText(text).then(done, fallback); } catch(e) { fallback(); }
+  }
+  function safeLink(u){ return /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s"<>]*)?$/i.test(u||'') ? u : ''; }
+
+  function setupMessage(m, mi){
+    var g=m.guide, sh=aiShell(false), body=sh.body;
+    body.classList.add('setup');
+    body.appendChild(el('h2',null,g.title));
+    body.appendChild(el('p','sub',g.intro));
+    var meta=el('div','setup-meta');
+    if (g.minutes) meta.appendChild(el('span','chip-s t-butter','About '+g.minutes+' min'));
+    (g.tools||[]).forEach(function(t){ meta.appendChild(el('span','chip-s t-mint',t)); });
+    body.appendChild(meta);
+    var total=g.steps.length, count=m.done.filter(Boolean).length;
+    var prog=el('div','progress'); prog.setAttribute('role','progressbar'); prog.setAttribute('aria-valuemin','0'); prog.setAttribute('aria-valuemax',String(total)); prog.setAttribute('aria-valuenow',String(count));
+    prog.setAttribute('aria-label','Setup progress');
+    var bar=el('i'); bar.style.width=Math.round(count/total*100)+'%'; prog.appendChild(bar);
+    var pl=el('p','progress-l', count===total ? 'All '+total+' steps done' : count+' of '+total+' steps done');
+    body.appendChild(pl); body.appendChild(prog);
+    var ol=el('ol','setup-steps');
+    g.steps.forEach(function(st, k){
+      var li=el('li','sstep'+(m.done[k]?' done':''));
+      var id='s-'+mi+'-'+k, cb=el('input'); cb.type='checkbox'; cb.id=id; cb.checked=!!m.done[k];
+      cb.addEventListener('change', function(){
+        m.done[k]=cb.checked; renderThread(false);
+        var again=document.getElementById(id); if (again) again.focus();
+      });
+      var head=el('div','sstep-head'); head.appendChild(cb);
+      var lab=el('label'); lab.htmlFor=id; lab.appendChild(el('span','sstep-n',String(k+1))); lab.appendChild(el('span','sstep-t',st.title)); head.appendChild(lab);
+      li.appendChild(head);
+      var inner=el('div','sstep-body');
+      inner.appendChild(el('p',null,st.detail));
+      if (st.copy_text) {
+        var box=el('div','copy-box');
+        box.appendChild(el('p','copy-l',st.copy_label || 'Text to copy'));
+        box.appendChild(el('p','copy-text',st.copy_text));
+        var cbtn=el('button','copy-btn','Copy'); cbtn.type='button';
+        cbtn.addEventListener('click', function(){ copyText(st.copy_text, cbtn); });
+        box.appendChild(cbtn); inner.appendChild(box);
+      }
+      var url=safeLink(st.link_url);
+      if (url) { var a=el('a','step-link',(st.link_label||'Open')+' ↗'); a.href=url; a.target='_blank'; a.rel='noopener noreferrer'; inner.appendChild(a); }
+      li.appendChild(inner); ol.appendChild(li);
+    });
+    body.appendChild(ol);
+    if (count===total) {
+      var fin=el('div','setup-done'); fin.appendChild(el('p','setup-done-t','You’re set up.')); fin.appendChild(el('p',null,g.check_in)); body.appendChild(fin);
+    } else if (g.check_in) {
+      var ci=el('p','sub'); ci.appendChild(el('b',null,'How you’ll know it’s working: ')); ci.appendChild(document.createTextNode(g.check_in)); body.appendChild(ci);
+    }
+    if (m.example) { var n=el('p','note','This is an example guide. '); n.appendChild(keyButton()); n.appendChild(document.createTextNode(' to get one made for you.')); body.appendChild(n); }
+    return sh.row;
   }
 
   function keyButton(){
@@ -492,9 +613,10 @@
       if (m.role === 'error') {
         var er=aiShell(false), a=el('div','alert'); a.setAttribute('role','alert');
         a.appendChild(el('span',null,m.text));
-        var tb=el('button',null,'Try again'); tb.type='button'; tb.addEventListener('click', runLift); a.appendChild(tb);
+        var tb=el('button',null,'Try again'); tb.type='button'; tb.addEventListener('click', m.retry || runLift); a.appendChild(tb);
         er.body.appendChild(a); chat.appendChild(er.row); return;
       }
+      if (m.role === 'setup') { chat.appendChild(setupMessage(m, mi)); return; }
       var r=m.result, x=aiShell(false);
       var lead=el('div','lead'), lt=el('div','lead-txt');
       lt.appendChild(el('h2',null,r.noticed.title)); lt.appendChild(el('p',null,r.noticed.body)); lead.appendChild(lt);
@@ -509,7 +631,7 @@
     if (state.busy) {
       var t=aiShell(true), th=el('div','thinking'); th.setAttribute('role','status');
       var d=el('span','dots'); d.setAttribute('aria-hidden','true'); d.appendChild(el('i')); d.appendChild(el('i')); d.appendChild(el('i'));
-      th.appendChild(d); th.appendChild(document.createTextNode(state.followUps.length ? 'Updating your ideas…' : 'Looking for easy wins…'));
+      th.appendChild(d); th.appendChild(document.createTextNode(state.setupBusy ? 'Writing your setup steps…' : state.followUps.length ? 'Updating your ideas…' : 'Looking for easy wins…'));
       t.body.appendChild(th); chat.appendChild(t.row);
     }
     if (scroll && chat.lastElementChild && state.messages.length > 1) {

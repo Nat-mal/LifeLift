@@ -39,11 +39,11 @@ The host gives you a public address to share. Every visitor's request is billed 
 ## How it works
 
 - `public/index.html` and `public/app.js` are the website.
+- "Set it up" on an idea asks the AI for a setup guide made from what the person shared: steps to check off, ready-to-paste messages with their details filled in, and links to the apps involved (`mode: "setup"` in `public/lift-ai.js`).
 - `server.js` serves the site and handles `POST /api/lift`. It sends what the person shared to the OpenAI Responses API and asks for structured JSON (what we noticed, plus three options with steps), so the key never reaches the browser.
 - People add their own files from the sidebar ("Add files"), the + menu, or by dragging them onto the page. Photos are shrunk in the browser and sent to the AI. Text files are read as text. PDFs and Word (.docx) files have their text read in the browser (PDF.js and Mammoth load from cdnjs the first time one is added); scanned PDFs and other formats are passed by name only. An .ics file becomes the calendar.
 
 ## Not built yet
 
 - **Google Calendar sign-in.** For now people add their calendar as an .ics file (+ menu, "Add your calendar"). In Google Calendar: Settings → Import & export → Export. Life Lift reads the next 7 days in the browser, including daily and weekly repeats.
-- **Guided setup** behind "Start setup".
 - **Saving past lifts across devices.** Past lifts are kept in each visitor's own browser.
