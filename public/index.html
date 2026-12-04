@@ -50,7 +50,7 @@ svg{display:block}
 .eyebrow{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--muted)}
 
 /* ---------- HOME ---------- */
-.home{position:relative;overflow:hidden;min-height:100%;padding-block:24px;
+.home{position:relative;overflow:clip;min-height:100%;padding-block:24px;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .bg-dots{position:absolute;inset:0;pointer-events:none;
   background-image:radial-gradient(var(--dot) 1.6px,transparent 1.7px);background-size:28px 28px}
@@ -145,6 +145,27 @@ svg{display:block}
 .pill.off{background:var(--peach);color:var(--peach-ink)}
 .past[aria-current]{background:var(--sage-soft);color:var(--ink-strong);font-weight:600}
 .res-col{display:flex;flex-direction:column;gap:28px}
+.chat{display:flex;flex-direction:column;gap:20px}
+.msg{display:flex;gap:12px;align-items:flex-start}
+.msg.user{justify-content:flex-end}
+.msg.user .bubble{max-width:min(560px,85%)}
+.msg .avatar{width:40px;height:40px;border-radius:13px;flex:none}
+.msg .avatar svg{width:22px;height:22px}
+.msg-body{flex:1 1 auto;min-width:0;max-width:880px;background:var(--surface);border:1px solid var(--line);border-radius:6px 24px 24px 24px;padding:20px 22px;display:flex;flex-direction:column;gap:16px}
+.msg-body.short{flex:0 1 auto}
+.msg-body .who{margin:0;font-size:13px;font-weight:700;color:var(--green)}
+.msg-body .lead{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+.msg-body .lead-txt{flex:999 1 300px;min-width:0;display:flex;flex-direction:column;gap:6px}
+.msg-body h2{margin:0;font-family:var(--display);font-weight:700;font-size:24px;line-height:1.15;letter-spacing:-.01em;color:var(--ink-strong)}
+.msg-body h3.opts-t{margin:0;font-family:var(--display);font-weight:700;font-size:19px;color:var(--ink-strong)}
+.msg-body p{margin:0}
+.msg-body .lead-txt p,.msg-body .sub{font-size:15px;color:var(--body)}
+.msg-body .week-card{flex:1 1 260px;max-width:340px;padding:16px;border-radius:20px}
+.msg-body .opt{background:var(--bg);padding:16px 18px}
+.msg-body .note{text-align:left}
+.msg-body .alert{align-self:stretch}
+.msg-body .thinking{border:0;padding:0;background:none}
+.follow{position:sticky;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:3}
 .week-card{flex:1 1 280px;max-width:380px;background:var(--green);border-radius:28px;padding:20px;display:flex;flex-direction:column}
 .week-card:has(.week:empty){background:none;padding:0;max-width:280px}
 .week-card .res-art{width:100%;height:auto}
@@ -184,7 +205,7 @@ svg{display:block}
 .follow .btn-send{width:52px;height:52px}
 .btn-send{flex:none;width:48px;height:48px;border-radius:999px;border:0;background:var(--green);color:var(--on-green);display:flex;align-items:center;justify-content:center;padding:0}
 .note{margin:0;font-size:13px;color:var(--muted);text-align:center}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink-strong);color:var(--bg);padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;z-index:20;max-width:calc(100vw - 32px)}
+.toast{position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink-strong);color:var(--bg);padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;z-index:20;max-width:calc(100vw - 32px)}
 
 .res-col.loading .intro,.res-col.loading .opts-head,.res-col.loading .opts{opacity:.45;pointer-events:none;transition:opacity .2s}
 .thinking{display:flex;align-items:center;gap:12px;align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:14px 18px;font-size:15px;color:var(--muted)}
@@ -365,45 +386,22 @@ svg{display:block}
 
     <!-- ================= RESULTS ================= -->
     <main id="view-lifts" class="home-main res-main" hidden>
-      <div class="res-col">
-        <div class="intro">
-          <div class="intro-text">
-            <p class="greeting">What we noticed</p>
-            <h1 id="noticed-h">Your 5–7 pm is packed every weekday.</h1>
-            <p class="lede" id="noticedBody">Meetings run right up to pickup, so dinner and homework all land in the same two hours.</p>
-          </div>
-          <div class="week-card">
-            <div class="week" id="week" role="img" aria-label="This week's calendar"></div>
-            <svg class="res-art" id="resArt" viewBox="0 0 280 170" aria-hidden="true" hidden><use href="#art-intro"/></svg>
-          </div>
+      <div class="intro">
+        <div class="intro-text">
+          <p class="greeting">Your lift</p>
+          <h1>Let's lighten your days</h1>
+          <p class="lede">Here's what Life Lift found. Reply below to change the ideas or ask about one.</p>
         </div>
-
-        <div class="bubble" id="userBubble"></div>
-
-        <div class="opts-head">
-          <h2 id="optsH">Three ways to lighten those evenings</h2>
-          <p id="optsSub">Pick one. We'll set it up with you step by step.</p>
-        </div>
-        <ol class="opts" id="opts"></ol>
-
-        <div id="thread" style="display:flex;flex-direction:column;gap:14px"></div>
-
-        <form class="composer follow" id="followForm">
-          <label for="ask2" class="sr">Ask a follow-up</label>
-          <textarea id="ask2" rows="1" placeholder="Ask a follow-up, like “make option 2 vegetarian”"></textarea>
-          <button type="submit" class="btn-send" aria-label="Send"><svg width="18" height="18"><use href="#i-up"/></svg></button>
-        </form>
-        <p class="note" id="aiNote" role="status"></p>
+        <svg viewBox="0 0 280 170" aria-hidden="true"><use href="#art-intro"/></svg>
       </div>
 
-      <div class="logo-band">
-        <svg width="300" height="200" viewBox="0 0 300 200" aria-hidden="true"><rect x="20" y="40" width="120" height="120" rx="36" style="fill:var(--mint)"/><rect x="100" y="0" width="120" height="120" rx="36" style="fill:var(--butter)"/><rect x="180" y="50" width="120" height="120" rx="36" style="fill:var(--peach-2)"/></svg>
-        <div class="logo">
-          <span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lift"/></svg></span>
-          <p class="wordmark">Life Lift</p>
-        </div>
-        <p class="tag">Small AI helpers for everyday life.</p>
-      </div>
+      <div class="chat" id="chat" role="log" aria-live="polite" aria-label="Conversation with Life Lift"></div>
+
+      <form class="composer follow" id="followForm">
+        <label for="ask2" class="sr">Reply to Life Lift</label>
+        <textarea id="ask2" rows="1" placeholder="Reply, like “make option 2 vegetarian”"></textarea>
+        <button type="submit" class="btn-send" aria-label="Send"><svg width="18" height="18"><use href="#i-up"/></svg></button>
+      </form>
     </main>
   </div>
 </div>

@@ -4,11 +4,11 @@
   // ---------- state ----------
   var state = {
     calendar: null,    // { name, events } once the person adds their own calendar file
+    messages: [],
     files: [],
     prompt: '',
     result: null,      // what the AI (or the examples) returned
     followUps: [],
-    picked: null,
     qi: 0,
     busy: false,
     aiAvailable: null  // null = unknown, true/false after /api/status
@@ -215,7 +215,7 @@
     });
   }
   $('newLift').addEventListener('click', function(){
-    $('ask').value=''; state.result=null; state.followUps=[]; $('thread').textContent=''; markPast(null);
+    $('ask').value=''; state.result=null; state.followUps=[]; state.messages=[]; markPast(null);
     location.hash='home'; $('ask').focus();
   });
 
@@ -277,56 +277,51 @@
 
   function markPast(){ renderPast(null); }
 
+  // ---------- conversation ----------
+  // state.messages holds the chat: { role:'user', text, att } | { role:'ai', result, picked, note, noteKey, week }
+  // | { role:'say', text, keyButton } | { role:'error', text }
+  function userMsg(text){
+    var att=[];
+    if (state.calendar) att.push(state.calendar.name);
+    state.files.forEach(function(f){ att.push(f.name); });
+    return { role:'user', text:text, att:att };
+  }
+
   function startLift(prompt){
     rememberLift(prompt);
-    state.prompt = prompt; state.followUps = []; state.result = null; state.picked = null;
-    $('thread').textContent='';
+    state.prompt = prompt; state.followUps = []; state.result = null;
+    state.messages = [userMsg(prompt)];
     if (location.hash !== '#lifts') location.hash = 'lifts'; else route();
     runLift();
   }
 
   function runLift(){
     if (state.busy) return;
+    state.messages = state.messages.filter(function(m){ return m.role !== 'error'; });
     setBusy(true);
     callAI().then(function(r){
-      setBusy(false);
+      var first = !state.messages.some(function(m){ return m.role === 'ai'; });
       if (r.ok && isValid(r.data)) {
-        state.aiAvailable = true;
-        state.result = r.data; state.picked = null;
-        setNote('Suggestions written by AI for you. Double-check anything important.');
+        state.aiAvailable = true; state.result = r.data;
+        state.messages.push({ role:'ai', result:r.data, picked:null, week:first,
+          note:'Written by AI for you. Double-check anything important.' });
       } else if (r.offline || (r.data && r.data.error === 'no_key')) {
-        state.aiAvailable = false;
-        state.result = EXAMPLE_RESULT; state.picked = 1;
-        if (r.offline) setNote('Example suggestions. Add your own OpenAI key to get personal ones.', true);
-        else setNote('Example suggestions: add your OpenAI API key to .env to get personal ones.');
+        state.aiAvailable = false; state.result = EXAMPLE_RESULT;
+        state.messages.push({ role:'ai', result:EXAMPLE_RESULT, picked:1, week:first,
+          note: r.offline ? 'These are example ideas. Add your own OpenAI key to get personal ones.' : 'These are example ideas. Add your OpenAI API key to .env to get personal ones.',
+          noteKey: !!r.offline });
       } else {
-        showAlert((r.data && r.data.message) || 'Something went wrong. Please try again.');
-        if (!state.result) { state.result = EXAMPLE_RESULT; state.picked = 1; }
+        if (state.followUps.length && !first) state.followUps.pop();
+        state.messages.push({ role:'error', text:(r.data && r.data.message) || 'Something went wrong. Please try again.' });
       }
-      renderResults();
+      setBusy(false);
     });
   }
 
   function setBusy(on){
     state.busy = on;
-    var col = document.querySelector('.res-col'); col.classList.toggle('loading', on);
-    col.setAttribute('aria-busy', on);
-    var old = $('thinking'); if (old) old.remove();
     $('followForm').querySelector('button').disabled = on;
-    if (on) {
-      var t = el('div','thinking'); t.id='thinking'; t.setAttribute('role','status');
-      var d = el('span','dots'); d.setAttribute('aria-hidden','true'); d.appendChild(el('i')); d.appendChild(el('i')); d.appendChild(el('i'));
-      t.appendChild(d); t.appendChild(document.createTextNode(state.followUps.length ? 'Updating your options…' : 'Looking for easy wins…'));
-      var bubble = $('userBubble'); bubble.parentNode.insertBefore(t, bubble.nextSibling);
-    }
-  }
-  function setNote(msg, withKeyButton){
-    var n = $('aiNote'); n.textContent = msg;
-    if (withKeyButton) {
-      var b = el('button','link-btn','Add my key'); b.type='button';
-      b.addEventListener('click', openKeyDialog);
-      n.appendChild(document.createTextNode(' ')); n.appendChild(b);
-    }
+    renderThread(true);
   }
 
   var keyDlg = $('keyDialog');
@@ -348,26 +343,8 @@
     if (!k) { $('keyInput').focus(); return; }
     store(KEY_STORE, k); store(MODEL_STORE, $('modelInput').value.trim());
     keyDlg.close(); state.aiAvailable = null; toast('Key saved in this browser');
-    if (location.hash === '#lifts' && state.prompt) { $('thread').textContent=''; state.followUps=[]; runLift(); }
+    if (location.hash === '#lifts' && state.prompt) { state.followUps=[]; state.messages=[userMsg(state.prompt)]; runLift(); }
   });
-  function showAlert(msg){
-    var old = $('aiAlert'); if (old) old.remove();
-    var a = el('div','alert'); a.id='aiAlert'; a.setAttribute('role','alert');
-    a.appendChild(el('span',null,msg));
-    var b = el('button',null,'Try again'); b.type='button';
-    b.addEventListener('click', function(){ a.remove(); runLift(); });
-    a.appendChild(b);
-    var bubble = $('userBubble'); bubble.parentNode.insertBefore(a, bubble.nextSibling);
-  }
-
-  // ---------- results ----------
-  function renderBubble(){
-    var b=$('userBubble'); b.textContent=state.prompt || $('ask').placeholder;
-    var att=el('div','att');
-    if(state.calendar) att.appendChild(el('span',null,state.calendar.name));
-    state.files.filter(function(f){ return f.fresh; }).forEach(function(f){ att.appendChild(el('span',null,f.name)); });
-    if(att.childNodes.length) b.appendChild(att);
-  }
 
   // Next 7 days from the person's calendar: daytime hours (6 am–5 pm) and evening hours (5–10 pm) booked.
   function overlapMin(e, day, fromH, toH){
@@ -375,11 +352,9 @@
     var a = new Date(day); a.setHours(fromH,0,0,0); var b = new Date(day); b.setHours(toH,0,0,0);
     return Math.max(0, (Math.min(e.end, b) - Math.max(e.start, a)) / 60000);
   }
-  function renderWeek(){
-    var w=$('week'); w.textContent='';
-    var hasCal = !!(state.calendar && state.calendar.events.length);
-    $('resArt').toggleAttribute('hidden', hasCal);
-    if(!hasCal) return;
+  function weekCard(){
+    if (!(state.calendar && state.calendar.events.length)) return null;
+    var card=el('div','week-card'), w=el('div','week'); w.setAttribute('role','img'); card.appendChild(w);
     var label=[], today=startOfToday();
     for (var k=0; k<7; k++) {
       var day=new Date(today.getTime()+k*DAY_MS), name=day.toLocaleDateString([], { weekday:'short' });
@@ -396,18 +371,21 @@
     [['var(--mint-2)','Daytime'],['var(--apricot)','Evenings']].forEach(function(x){ var s=el('span'); var i=el('i'); i.style.background=x[0]; s.appendChild(i); s.appendChild(document.createTextNode(x[1])); lg.appendChild(s); });
     w.appendChild(lg);
     w.setAttribute('aria-label','Your next 7 days: '+label.join('; '));
+    return card;
   }
 
-  function renderResults(){
-    var r = state.result; if(!r) return;
-    $('noticed-h').textContent = r.noticed.title;
-    $('noticedBody').textContent = r.noticed.body;
-    $('optsH').textContent = r.heading || 'Three ideas to try';
-    $('optsSub').textContent = r.subheading || 'Pick one. We’ll set it up with you step by step.';
-    renderWeek();
-    var ol=$('opts'); ol.textContent='';
+  // ---------- rendering the chat ----------
+  function aiShell(short){
+    var row=el('div','msg ai');
+    var av=el('span','mark avatar'); av.appendChild(icon('i-lift',22)); row.appendChild(av);
+    var body=el('div','msg-body'+(short?' short':'')); body.appendChild(el('p','who','Life Lift')); row.appendChild(body);
+    return { row:row, body:body };
+  }
+
+  function optionList(m, mi){
+    var r=m.result, ol=el('ol','opts');
     r.options.forEach(function(o,i){
-      var tone=TONES[i%TONES.length], sel=state.picked===i;
+      var tone=TONES[i%TONES.length], sel=m.picked===i, sid='steps-'+mi+'-'+i;
       var li=el('li','opt'+(sel?' sel':''));
       var row=el('div','opt-row');
       row.appendChild(el('span','num t-'+tone, String(i+1)));
@@ -415,41 +393,76 @@
       if(o.tools){ var tl=el('p','tools'); tl.appendChild(el('b',null,'Works with: ')); tl.appendChild(document.createTextNode(o.tools)); tx.appendChild(tl); }
       row.appendChild(tx);
       var btn=el('button','btn-try', sel?'Start setup':'Try this'); btn.type='button';
-      btn.setAttribute('aria-expanded', sel); btn.setAttribute('aria-controls','steps-'+i);
+      btn.setAttribute('aria-expanded', sel); btn.setAttribute('aria-controls',sid);
       btn.addEventListener('click', function(){
         if(sel){ toast('Guided setup for “'+o.title+'” is coming soon'); return; }
-        state.picked=i; renderResults();
-        var nb=document.querySelector('#opts .opt.sel .btn-try'); if(nb) nb.focus();
+        m.picked=i; renderThread(false);
+        var nb=document.querySelector('[aria-controls="'+sid+'"]'); if(nb) nb.focus();
       });
       row.appendChild(btn); li.appendChild(row);
-      var st=el('div','steps'); st.id='steps-'+i; st.hidden=!sel;
+      var st=el('div','steps'); st.id=sid; st.hidden=!sel;
       (o.steps||[]).forEach(function(s,k){ var d=el('div','step t-'+tone); d.appendChild(el('b',null,String(k+1))); d.appendChild(el('span',null,s)); st.appendChild(d); });
       li.appendChild(st); ol.appendChild(li);
     });
+    return ol;
+  }
+
+  function keyButton(){
+    var b=el('button','link-btn','Add my key'); b.type='button'; b.addEventListener('click', openKeyDialog); return b;
+  }
+
+  function renderThread(scroll){
+    var chat=$('chat'); chat.textContent='';
+    state.messages.forEach(function(m, mi){
+      if (m.role === 'user') {
+        var row=el('div','msg user'), b=el('div','bubble', m.text);
+        if (m.att && m.att.length) { var att=el('div','att'); m.att.forEach(function(n){ att.appendChild(el('span',null,n)); }); b.appendChild(att); }
+        row.appendChild(b); chat.appendChild(row); return;
+      }
+      if (m.role === 'say') {
+        var sh=aiShell(true); sh.body.appendChild(el('p','sub', m.text));
+        if (m.keyButton) sh.body.appendChild(keyButton());
+        chat.appendChild(sh.row); return;
+      }
+      if (m.role === 'error') {
+        var er=aiShell(false), a=el('div','alert'); a.setAttribute('role','alert');
+        a.appendChild(el('span',null,m.text));
+        var tb=el('button',null,'Try again'); tb.type='button'; tb.addEventListener('click', runLift); a.appendChild(tb);
+        er.body.appendChild(a); chat.appendChild(er.row); return;
+      }
+      var r=m.result, x=aiShell(false);
+      var lead=el('div','lead'), lt=el('div','lead-txt');
+      lt.appendChild(el('h2',null,r.noticed.title)); lt.appendChild(el('p',null,r.noticed.body)); lead.appendChild(lt);
+      if (m.week) { var wc=weekCard(); if (wc) lead.appendChild(wc); }
+      x.body.appendChild(lead);
+      x.body.appendChild(el('h3','opts-t', r.heading || 'Three ideas to try'));
+      x.body.appendChild(el('p','sub', r.subheading || 'Pick one. We’ll set it up with you step by step.'));
+      x.body.appendChild(optionList(m, mi));
+      if (m.note) { var n=el('p','note', m.note); if (m.noteKey) { n.appendChild(document.createTextNode(' ')); n.appendChild(keyButton()); } x.body.appendChild(n); }
+      chat.appendChild(x.row);
+    });
+    if (state.busy) {
+      var t=aiShell(true), th=el('div','thinking'); th.setAttribute('role','status');
+      var d=el('span','dots'); d.setAttribute('aria-hidden','true'); d.appendChild(el('i')); d.appendChild(el('i')); d.appendChild(el('i'));
+      th.appendChild(d); th.appendChild(document.createTextNode(state.followUps.length ? 'Updating your ideas…' : 'Looking for easy wins…'));
+      t.body.appendChild(th); chat.appendChild(t.row);
+    }
+    if (scroll && chat.lastElementChild && state.messages.length > 1) {
+      chat.lastElementChild.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start' });
+    }
   }
 
   $('followForm').addEventListener('submit', function(e){
     e.preventDefault();
     var t=$('ask2'), v=t.value.trim(); if(!v || state.busy) return;
-    $('thread').appendChild(el('div','bubble',v));
     t.value='';
+    state.messages.push(userMsg(v));
     if (state.aiAvailable === false) {
-      $('thread').appendChild(el('div','reply','Add your OpenAI key (+ menu, “Your OpenAI key”) and your updated options will show up right here.'));
-      return;
+      state.messages.push({ role:'say', text:'Add your OpenAI key and I’ll update these ideas for you.', keyButton:true });
+      renderThread(true); return;
     }
     state.followUps.push(v);
-    setBusy(true);
-    callAI().then(function(r){
-      setBusy(false);
-      if (r.ok && isValid(r.data)) {
-        state.result=r.data; state.picked=null; renderResults();
-        $('thread').appendChild(el('div','reply','Done. I updated your three options above.'));
-        $('opts').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start' });
-      } else {
-        state.followUps.pop();
-        $('thread').appendChild(el('div','reply',(r.data && r.data.message) || 'I couldn’t reach the AI just now. Please try again.'));
-      }
-    });
+    runLift();
   });
   $('ask2').addEventListener('keydown', function(e){ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); $('followForm').requestSubmit(); } });
 
@@ -459,8 +472,8 @@
     $('view-home').hidden = v!=='home';
     $('view-lifts').hidden = v!=='lifts';
     if(v==='lifts'){
-      if(!state.result && !state.busy){ state.prompt = state.prompt || $('ask').placeholder; renderBubble(); runLift(); }
-      else { renderBubble(); renderResults(); }
+      if(!state.messages.length && !state.busy){ state.prompt = state.prompt || $('ask').placeholder; state.messages=[userMsg(state.prompt)]; runLift(); }
+      else renderThread(false);
     }
     window.scrollTo(0,0);
   }
