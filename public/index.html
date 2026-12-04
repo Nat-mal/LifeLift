@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: sidebar + chat-first home; results screen swaps to a warm peach world with a slim icon rail. */
+/* Layout: one shell with a persistent sidebar; home is chat-first, results switch to a warm peach ground. */
 :root{
   --bg:#F4F7F1; --bg-warm:#FBF3EA; --surface:#FFFFFF; --surface-warm:#FFF9F3;
   --line:#DCE8D6; --line-warm:#F1DFCC;
@@ -133,22 +133,17 @@ svg{display:block}
 .btn-round{width:44px;height:44px;flex:none;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--green);display:flex;align-items:center;justify-content:center;padding:0}
 
 /* ---------- RESULTS ---------- */
-.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;border-bottom:1px solid var(--line-warm);background:var(--surface-warm);
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body.warm .bg-dots,body.warm .blob{display:none}
+.res-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;max-width:880px;width:100%;margin:0 auto}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;min-height:44px}
 .brand .mark{width:40px;height:40px;border-radius:13px}
 .brand .mark svg{width:22px;height:22px}
 .brand b{font-family:var(--display);font-weight:800;font-size:24px;letter-spacing:-.04em;color:var(--green)}
-.top-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .pill{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600}
 .pill.ok{background:var(--mint);color:var(--mint-ink)}
 .pill.off{background:var(--peach);color:var(--peach-ink)}
-.btn-outline{display:flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--green);background:transparent;font-size:14px;font-weight:700;color:var(--green);text-decoration:none}
-.res-body{display:flex}
-.rail{flex:0 0 76px;padding:20px 14px;display:flex;flex-direction:column;align-items:center;gap:10px;border-right:1px solid var(--line-warm)}
-.rail a,.rail button{width:48px;height:48px;border-radius:16px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;color:var(--muted);padding:0}
-.rail a[aria-current]{background:var(--green);color:var(--on-green)}
-.res-main{flex:1 1 auto;min-width:0;padding-block:36px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.past[aria-current]{background:var(--sage-soft);color:var(--ink-strong);font-weight:600}
+.res-main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:24px;padding-block:8px 24px}
 .res-col{max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
 .bubble{align-self:flex-end;max-width:560px;background:var(--surface);border:1px solid var(--line-warm);border-radius:24px 24px 6px 24px;padding:16px 20px;font-size:16px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .bubble .att{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -203,7 +198,7 @@ svg{display:block}
 .tools{margin:0;font-size:13px;color:var(--muted-warm)}.tools b{color:var(--ink)}
 .noticed .week:empty{display:none}
 @media (max-width:640px){
-  .rail{display:none}
+  .sidebar{order:2}
   .logo-band{padding:28px 24px 20px;border-radius:28px}
   .composer{flex-wrap:wrap}
   .composer textarea{flex-basis:calc(100% - 64px)}
@@ -238,8 +233,8 @@ svg{display:block}
   <symbol id="i-upload" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></g></symbol>
 </svg>
 
-<!-- ================= HOME ================= -->
-<div id="view-home" class="home">
+<!-- ================= APP SHELL: sidebar stays on every screen ================= -->
+<div class="home" id="shell">
   <div class="bg-dots" aria-hidden="true"></div>
   <svg class="blob a" viewBox="0 0 420 420" aria-hidden="true"><path d="M210 20 C320 20 400 100 390 210 C380 320 300 400 200 390 C90 380 20 300 30 200 C40 100 110 20 210 20Z" style="fill:var(--blob-a)"/></svg>
   <svg class="blob b" viewBox="0 0 360 360" aria-hidden="true"><path d="M180 10 C280 20 350 90 340 190 C330 290 250 350 160 340 C70 330 10 260 20 170 C30 80 90 0 180 10Z" style="fill:var(--blob-b)"/></svg>
@@ -274,7 +269,8 @@ svg{display:block}
       </div>
     </aside>
 
-    <main class="home-main">
+    <!-- ================= HOME ================= -->
+    <main id="view-home" class="home-main">
       <div class="intro">
         <div class="intro-text">
           <p class="greeting" id="greeting">Hello</p>
@@ -368,25 +364,13 @@ svg{display:block}
         <button type="button" class="btn-round" id="nextQuote" aria-label="Next quote"><svg width="16" height="16"><use href="#i-next"/></svg></button>
       </figure>
     </main>
-  </div>
-</div>
 
-<!-- ================= RESULTS ================= -->
-<div id="view-lifts" hidden>
-  <header class="topbar">
-    <a class="brand" href="#home"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lift"/></svg></span><b>Life Lift</b></a>
-    <div class="top-actions">
-      <span class="pill" id="calPill"></span>
-      <a class="btn-outline" href="#home">New lift</a>
-    </div>
-  </header>
-  <div class="res-body">
-    <nav class="rail" aria-label="Main">
-      <a href="#home" aria-label="Home"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M10 21v-6h4v6"/></g></svg></a>
-      <a href="#lifts" aria-label="Your lifts" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V6M6 12l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-      <a href="#home" aria-label="Your uploads"><svg width="22" height="22"><use href="#i-doc"/></svg></a>
-    </nav>
-    <main class="res-main">
+    <!-- ================= RESULTS ================= -->
+    <main id="view-lifts" class="res-main" hidden>
+      <header class="res-head">
+        <a class="brand" href="#home"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lift"/></svg></span><b>Life Lift</b></a>
+        <span class="pill" id="calPill"></span>
+      </header>
       <div class="res-col">
         <div class="bubble" id="userBubble"></div>
 

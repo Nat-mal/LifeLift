@@ -127,10 +127,10 @@
     b.addEventListener('click', function(){ var t=$('ask'); t.value=b.getAttribute('data-fill'); t.focus(); });
   });
   document.querySelectorAll('[data-prompt]').forEach(function(a){
-    a.addEventListener('click', function(e){ e.preventDefault(); startLift(a.getAttribute('data-prompt')); });
+    a.addEventListener('click', function(e){ e.preventDefault(); startLift(a.getAttribute('data-prompt'), a); });
   });
   $('newLift').addEventListener('click', function(){
-    $('ask').value=''; state.result=null; state.followUps=[]; $('thread').textContent='';
+    $('ask').value=''; state.result=null; state.followUps=[]; $('thread').textContent=''; markPast(null);
     location.hash='home'; $('ask').focus();
   });
 
@@ -188,7 +188,13 @@
 
   function isValid(r){ return r && r.noticed && Array.isArray(r.options) && r.options.length; }
 
-  function startLift(prompt){
+  function markPast(link){
+    document.querySelectorAll('.past').forEach(function(x){ x.removeAttribute('aria-current'); });
+    if (link) link.setAttribute('aria-current','page');
+  }
+
+  function startLift(prompt, pastLink){
+    markPast(pastLink);
     state.prompt = prompt; state.followUps = []; state.result = null; state.picked = null;
     $('thread').textContent='';
     if (location.hash !== '#lifts') location.hash = 'lifts'; else route();
