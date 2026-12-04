@@ -97,10 +97,6 @@ svg{display:block}
 .intro p.lede{margin:0;font-size:17px;color:var(--muted);max-width:620px}
 .intro svg{flex:1 1 220px;max-width:280px;height:auto}
 
-.hobbies{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}
-.hobby{margin:0;position:relative;height:240px;border-radius:28px;overflow:hidden}
-.hobby svg{width:100%;height:100%}
-.hobby figcaption{position:absolute;left:16px;bottom:16px;padding:8px 14px;border-radius:999px;background:var(--surface);font-size:14px;font-weight:600;color:var(--ink-strong)}
 
 .composer-wrap{display:flex;flex-direction:column;gap:12px}
 .composer{margin:0;display:flex;align-items:flex-end;gap:12px;background:var(--surface);border:2px solid var(--sage);border-radius:32px;padding:12px;box-shadow:0 12px 32px var(--shadow)}
@@ -312,41 +308,13 @@ svg{display:block}
         <svg viewBox="0 0 280 170" aria-hidden="true"><use href="#art-intro"/></svg>
       </div>
 
-      <div class="hobbies">
-        <figure class="hobby" style="background:var(--mint)">
-          <svg viewBox="0 0 300 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <rect x="70" y="150" width="130" height="24" rx="6" style="fill:var(--mint-ink)"/>
-            <rect x="80" y="126" width="116" height="24" rx="6" style="fill:var(--peach-2)"/>
-            <rect x="64" y="102" width="124" height="24" rx="6" style="fill:var(--mint-2)"/>
-            <rect x="76" y="174" width="140" height="10" rx="5" style="fill:var(--mint-2);opacity:.6"/>
-            <rect x="214" y="128" width="40" height="46" rx="10" style="fill:var(--surface)"/>
-            <path d="M254 140 h8 a10 10 0 0 1 0 20 h-8" style="stroke:var(--surface)" stroke-width="6" fill="none"/>
-            <path d="M226 118 q6 -10 0 -20 M240 118 q6 -10 0 -20" style="stroke:var(--mint-ink)" stroke-width="4" fill="none" stroke-linecap="round"/>
-          </svg>
-          <figcaption>Reading</figcaption>
-        </figure>
-        <figure class="hobby" style="background:var(--butter)">
-          <svg viewBox="0 0 300 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <circle cx="150" cy="112" r="76" style="fill:var(--green)"/>
-            <circle cx="150" cy="112" r="58" fill="none" style="stroke:var(--green-2)" stroke-width="2"/>
-            <circle cx="150" cy="112" r="42" fill="none" style="stroke:var(--green-2)" stroke-width="2"/>
-            <circle cx="150" cy="112" r="22" style="fill:var(--apricot)"/>
-            <circle cx="150" cy="112" r="4" style="fill:var(--butter)"/>
-            <rect x="232" y="60" width="10" height="90" rx="5" style="fill:var(--butter-2)"/>
-            <circle cx="237" cy="56" r="12" style="fill:var(--butter-2)"/>
-          </svg>
-          <figcaption>Music</figcaption>
-        </figure>
-        <figure class="hobby" style="background:var(--peach)">
-          <svg viewBox="0 0 300 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <rect x="88" y="104" width="124" height="68" rx="20" style="fill:var(--clay-2)"/>
-            <rect x="74" y="96" width="152" height="14" rx="7" style="fill:var(--clay)"/>
-            <rect x="138" y="80" width="24" height="12" rx="6" style="fill:var(--clay)"/>
-            <path d="M118 70 q8 -14 0 -28 M150 64 q8 -14 0 -28 M182 70 q8 -14 0 -28" style="stroke:var(--surface)" stroke-width="5" fill="none" stroke-linecap="round"/>
-            <rect x="60" y="182" width="180" height="10" rx="5" style="fill:var(--peach-2)"/>
-          </svg>
-          <figcaption>Cooking at home</figcaption>
-        </figure>
+      <div class="logo-band">
+        <svg width="300" height="200" viewBox="0 0 300 200" aria-hidden="true"><rect x="20" y="40" width="120" height="120" rx="36" style="fill:var(--mint)"/><rect x="100" y="0" width="120" height="120" rx="36" style="fill:var(--butter)"/><rect x="180" y="50" width="120" height="120" rx="36" style="fill:var(--peach-2)"/></svg>
+        <div class="logo">
+          <span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lift"/></svg></span>
+          <p class="wordmark">Life Lift</p>
+        </div>
+        <p class="tag">Small AI helpers for everyday life.</p>
       </div>
 
       <div class="composer-wrap">
@@ -371,15 +339,6 @@ svg{display:block}
           <button type="button" class="chip" data-fill="I never know what to cook.">I never know what to cook</button>
           <button type="button" class="chip" data-fill="I get too many emails and can't keep up.">Too many emails</button>
         </div>
-      </div>
-
-      <div class="logo-band">
-        <svg width="300" height="200" viewBox="0 0 300 200" aria-hidden="true"><rect x="20" y="40" width="120" height="120" rx="36" style="fill:var(--mint)"/><rect x="100" y="0" width="120" height="120" rx="36" style="fill:var(--butter)"/><rect x="180" y="50" width="120" height="120" rx="36" style="fill:var(--peach-2)"/></svg>
-        <div class="logo">
-          <span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lift"/></svg></span>
-          <p class="wordmark">Life Lift</p>
-        </div>
-        <p class="tag">Small AI helpers for everyday life.</p>
       </div>
 
       <figure class="quote">
