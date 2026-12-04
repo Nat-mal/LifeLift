@@ -40,7 +40,7 @@ The host gives you a public address to share. Every visitor's request is billed 
 
 - `public/index.html` and `public/app.js` are the website.
 - `server.js` serves the site and handles `POST /api/lift`. It sends what the person shared to the OpenAI Responses API and asks for structured JSON (what we noticed, plus three options with steps), so the key never reaches the browser.
-- Photos are shrunk in the browser and sent to the AI. Text files are read as text. PDFs and Word docs are passed by name only for now.
+- People add their own files from the sidebar ("Add files"), the + menu, or by dragging them onto the page. Photos are shrunk in the browser and sent to the AI. Text files are read as text. PDFs and Word (.docx) files have their text read in the browser (PDF.js and Mammoth load from cdnjs the first time one is added); scanned PDFs and other formats are passed by name only. An .ics file becomes the calendar.
 
 ## Not built yet
 

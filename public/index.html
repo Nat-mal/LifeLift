@@ -72,6 +72,9 @@ svg{display:block}
 .upload .name{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .upload .sub{font-size:12px;color:var(--muted)}
 .upload .sub.ok{color:var(--green);font-weight:600}
+.btn-add{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin-top:4px;border-radius:14px;border:1.5px dashed var(--sage);background:transparent;color:var(--green);font-weight:600;font-size:14px}
+.btn-add:hover{background:var(--sage-soft);border-style:solid}
+.home.dragging::after{content:"Drop files to add them";position:fixed;inset:12px;z-index:30;display:flex;align-items:center;justify-content:center;border:3px dashed var(--green);border-radius:28px;background:color-mix(in srgb,var(--bg) 88%,transparent);font-family:var(--display);font-size:24px;font-weight:700;color:var(--green);pointer-events:none}
 .empty{margin:0;font-size:13px;color:var(--muted);padding:4px 2px}
 .upload .x{margin-left:auto;flex:none;width:36px;height:36px;border-radius:999px;border:0;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center;padding:0}
 .upload .x svg{transform:rotate(45deg)}
@@ -276,6 +279,7 @@ svg{display:block}
       <div class="group">
         <h2 class="eyebrow">Your uploads</h2>
         <div id="uploads"></div>
+        <button type="button" class="btn-add" id="addFiles"><svg width="18" height="18"><use href="#i-upload"/></svg>Add files</button>
       </div>
 
       <div class="group">
@@ -351,10 +355,10 @@ svg{display:block}
             <button type="button" class="btn-plus" id="plusBtn" aria-label="Link your calendar or upload a file" aria-expanded="false" aria-controls="plusMenu"><svg width="22" height="22"><use href="#i-plus"/></svg></button>
             <div class="menu" id="plusMenu" hidden>
               <button type="button" id="linkCal"><svg width="20" height="20" style="color:var(--green)"><use href="#i-cal"/></svg><span><span class="t" id="linkCalT">Add your calendar</span><span class="s">An .ics file from Google, Apple or Outlook</span></span></button>
-              <button type="button" id="uploadBtn"><svg width="20" height="20" style="color:var(--peach-ink)"><use href="#i-upload"/></svg><span><span class="t">Upload a doc or photo</span><span class="s">Schedules, lists, notes</span></span></button>
+              <button type="button" id="uploadBtn"><svg width="20" height="20" style="color:var(--peach-ink)"><use href="#i-upload"/></svg><span><span class="t">Upload a doc or photo</span><span class="s">PDFs, Word docs, notes, photos</span></span></button>
               <button type="button" id="keyBtn"><svg width="20" height="20" style="color:var(--butter-ink)"><use href="#i-pen"/></svg><span><span class="t">Your OpenAI key</span><span class="s">For personal suggestions</span></span></button>
             </div>
-            <input type="file" id="fileInput" class="sr" multiple accept="image/*,.pdf,.doc,.docx,.txt" tabindex="-1">
+            <input type="file" id="fileInput" class="sr" multiple accept="image/*,.pdf,.doc,.docx,.txt,.md,.csv,.ics" tabindex="-1">
             <input type="file" id="calInput" class="sr" accept=".ics,text/calendar" tabindex="-1">
           </div>
           <label for="ask" class="sr">Tell Life Lift about your day</label>

@@ -120,11 +120,52 @@
         r.onload = function(){ entry.text = String(r.result).slice(0, 8000); resolve(entry); };
         r.onerror = function(){ resolve(entry); };
         r.readAsText(f);
+      } else if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+        readPdf(f).then(function(t){ entry.text = t; entry.sub = 'Added just now · text read'; })
+          .catch(function(){ entry.sub = 'Added just now · couldn’t read the text'; })
+          .then(function(){ resolve(entry); });
+      } else if (/\.docx$/i.test(f.name)) {
+        readDocx(f).then(function(t){ entry.text = t; entry.sub = 'Added just now · text read'; })
+          .catch(function(){ entry.sub = 'Added just now · couldn’t read the text'; })
+          .then(function(){ resolve(entry); });
       } else {
-        entry.sub = 'Added just now · name only'; // PDFs and Word files: the AI sees the file name
+        entry.sub = 'Added just now · name only'; // other formats (.doc, .pages…): the AI sees the file name
         resolve(entry);
       }
     });
+  }
+
+  // PDF and Word readers load from cdnjs the first time someone adds one of those files.
+  var libs = {};
+  function loadScript(url){
+    if (!libs[url]) libs[url] = new Promise(function(res, rej){
+      var sc=document.createElement('script'); sc.src=url; sc.onload=res; sc.onerror=function(){ delete libs[url]; rej(new Error('load')); };
+      document.head.appendChild(sc);
+    });
+    return libs[url];
+  }
+  function asBuffer(f){ return new Promise(function(res, rej){ var r=new FileReader(); r.onload=function(){ res(r.result); }; r.onerror=rej; r.readAsArrayBuffer(f); }); }
+  var PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  function readPdf(f){
+    return loadScript(PDFJS+'pdf.min.js').then(function(){
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS+'pdf.worker.min.js';
+      return asBuffer(f);
+    }).then(function(buf){ return window.pdfjsLib.getDocument({ data:buf }).promise; })
+    .then(function(pdf){
+      var pages=[], n=Math.min(pdf.numPages, 15);
+      for (var i=1; i<=n; i++) pages.push(pdf.getPage(i).then(function(pg){ return pg.getTextContent(); })
+        .then(function(tc){ return tc.items.map(function(it){ return it.str; }).join(' '); }));
+      return Promise.all(pages);
+    }).then(function(texts){
+      var t=texts.join('\n').replace(/[ \t]+/g,' ').trim();
+      if (!t) throw new Error('empty');   // scanned PDFs have no text layer
+      return t.slice(0, 8000);
+    });
+  }
+  function readDocx(f){
+    return Promise.all([loadScript('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js'), asBuffer(f)])
+      .then(function(r){ return window.mammoth.extractRawText({ arrayBuffer:r[1] }); })
+      .then(function(out){ var t=(out.value||'').trim(); if(!t) throw new Error('empty'); return t.slice(0, 8000); });
   }
 
   // ---------- home ----------
@@ -155,7 +196,7 @@
       box.appendChild(row);
     });
     if (!state.calendar && !state.files.length) {
-      var empty=el('p','empty','Nothing added yet. Use the + button to add your calendar, a doc or a photo.');
+      var empty=el('p','empty','Nothing added yet. Add notes, docs, photos or your calendar, or drag files here.');
       box.appendChild(empty);
     }
     $('linkCalT').textContent = state.calendar ? 'Replace your calendar' : 'Add your calendar';
@@ -167,30 +208,54 @@
   document.addEventListener('click', function(e){ if(!menu.hidden && !menu.contains(e.target)) setMenu(false); });
   document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !menu.hidden){ setMenu(false); plusBtn.focus(); } });
   $('linkCal').addEventListener('click', function(){ setMenu(false); $('calInput').click(); });
-  $('calInput').addEventListener('change', function(){
-    var input=this, f=input.files[0]; if(!f) return;
-    var r=new FileReader();
-    r.onload=function(){
-      var text=String(r.result);
-      if (text.indexOf('BEGIN:VCALENDAR') < 0) { toast('That file isn’t a calendar. Choose an .ics file.'); input.value=''; return; }
-      var events=parseIcs(text);
-      state.calendar={ name:f.name.replace(/\.ics$/i,'') || 'Your calendar', events:events };
-      renderUploads();
-      toast(events.length ? 'Added '+events.length+' event'+(events.length===1?'':'s')+' from the next 7 days' : 'Calendar added, but it has no events in the next 7 days');
-      input.value='';
-    };
-    r.onerror=function(){ toast('Couldn’t read that file. Try exporting it again.'); input.value=''; };
-    r.readAsText(f);
-  });
-  $('uploadBtn').addEventListener('click', function(){ setMenu(false); $('fileInput').click(); });
-  $('fileInput').addEventListener('change', function(){
-    var input=this, picked=Array.prototype.slice.call(input.files, 0, 6);
-    Promise.all(picked.map(readFile)).then(function(entries){
-      entries.reverse().forEach(function(e){ state.files.unshift(e); });
-      if(entries.length){ renderUploads(); toast(entries.length===1 ? 'Added '+entries[0].name : 'Added '+entries.length+' files'); }
-      input.value='';
+  function addCalendar(f){
+    return new Promise(function(done){
+      var r=new FileReader();
+      r.onload=function(){
+        var text=String(r.result);
+        if (text.indexOf('BEGIN:VCALENDAR') < 0) { toast('That file isn’t a calendar. Choose an .ics file.'); return done(); }
+        var events=parseIcs(text);
+        state.calendar={ name:f.name.replace(/\.ics$/i,'') || 'Your calendar', events:events };
+        renderUploads();
+        toast(events.length ? 'Added '+events.length+' event'+(events.length===1?'':'s')+' from the next 7 days' : 'Calendar added, but it has no events in the next 7 days');
+        done();
+      };
+      r.onerror=function(){ toast('Couldn’t read that file. Try exporting it again.'); done(); };
+      r.readAsText(f);
     });
-  });
+  }
+
+  var MAX_FILES = 8, MAX_MB = 15;
+  function addFiles(list){
+    var all=Array.prototype.slice.call(list||[]);
+    var cals=all.filter(function(f){ return /\.ics$/i.test(f.name) || f.type==='text/calendar'; });
+    var rest=all.filter(function(f){ return cals.indexOf(f) < 0; });
+    var tooBig=rest.filter(function(f){ return f.size > MAX_MB*1048576; });
+    rest=rest.filter(function(f){ return f.size <= MAX_MB*1048576; }).slice(0, Math.max(0, MAX_FILES - state.files.length));
+    if (tooBig.length) toast(tooBig[0].name+' is over '+MAX_MB+' MB. Try a smaller file.');
+    else if (all.length && !cals.length && !rest.length) toast('You can add up to '+MAX_FILES+' files. Remove one first.');
+    if (cals.length) addCalendar(cals[0]);
+    if (!rest.length) return;
+    $('uploads').setAttribute('aria-busy','true'); toast('Reading '+(rest.length===1 ? rest[0].name : rest.length+' files')+'…');
+    Promise.all(rest.map(readFile)).then(function(entries){
+      entries.reverse().forEach(function(e){ state.files.unshift(e); });
+      $('uploads').removeAttribute('aria-busy');
+      renderUploads(); toast(entries.length===1 ? 'Added '+entries[0].name : 'Added '+entries.length+' files');
+    });
+  }
+
+  $('calInput').addEventListener('change', function(){ var f=this.files[0]; this.value=''; if (f) addCalendar(f); });
+  $('uploadBtn').addEventListener('click', function(){ setMenu(false); $('fileInput').click(); });
+  $('addFiles').addEventListener('click', function(){ $('fileInput').click(); });
+  $('fileInput').addEventListener('change', function(){ var fl=Array.prototype.slice.call(this.files); this.value=''; addFiles(fl); });
+
+  // Drag files anywhere onto the page.
+  var dragDepth=0, shell=$('shell');
+  function hasFiles(e){ return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types||[], 'Files') > -1; }
+  document.addEventListener('dragenter', function(e){ if(!hasFiles(e)) return; e.preventDefault(); dragDepth++; shell.classList.add('dragging'); });
+  document.addEventListener('dragover', function(e){ if(hasFiles(e)) e.preventDefault(); });
+  document.addEventListener('dragleave', function(e){ if(!hasFiles(e)) return; dragDepth=Math.max(0,dragDepth-1); if(!dragDepth) shell.classList.remove('dragging'); });
+  document.addEventListener('drop', function(e){ if(!hasFiles(e)) return; e.preventDefault(); dragDepth=0; shell.classList.remove('dragging'); addFiles(e.dataTransfer.files); });
 
   document.querySelectorAll('[data-fill]').forEach(function(b){
     b.addEventListener('click', function(){ var t=$('ask'); t.value=b.getAttribute('data-fill'); t.focus(); });
