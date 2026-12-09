@@ -13,6 +13,7 @@ if (existsSync(path.join(__dirname, '.env'))) process.loadEnvFile(path.join(__di
 const PORT = Number(process.env.PORT) || 3000;
 const MODEL = (process.env.OPENAI_MODEL || '').trim() || globalThis.LifeLiftAI.DEFAULT_MODEL;
 const API_KEY = (process.env.OPENAI_API_KEY || '').trim();
+const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_BODY = 12 * 1024 * 1024; // room for a few photos sent as data URLs
 // Usage limit per visitor, so a shared link can't run up your OpenAI bill.
@@ -87,6 +88,11 @@ const server = http.createServer(async (req, res) => {
       if (err instanceof AIError || isAIError(err)) return sendJSON(res, err.status, { error: err.code, message: err.message });
       console.error(err); return sendJSON(res, 500, { error: 'server', message: 'Something went wrong. Please try again.' });
     }
+  }
+  // GOOGLE_CLIENT_ID in .env takes the place of the blank one in public/config.js.
+  if (url.pathname === '/config.js' && GOOGLE_CLIENT_ID) {
+    res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' });
+    return res.end('window.LIFELIFT_CONFIG = ' + JSON.stringify({ googleClientId: GOOGLE_CLIENT_ID }) + ';\n');
   }
   if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res);
   res.writeHead(405).end();

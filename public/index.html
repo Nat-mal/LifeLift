@@ -346,7 +346,8 @@ svg{display:block}
           <div class="plus-wrap">
             <button type="button" class="btn-plus" id="plusBtn" aria-label="Link your calendar or upload a file" aria-expanded="false" aria-controls="plusMenu"><svg width="22" height="22"><use href="#i-plus"/></svg></button>
             <div class="menu" id="plusMenu" hidden>
-              <button type="button" id="linkCal"><svg width="20" height="20" style="color:var(--green)"><use href="#i-cal"/></svg><span><span class="t" id="linkCalT">Add your calendar</span><span class="s">An .ics file from Google, Apple or Outlook</span></span></button>
+              <button type="button" id="linkGoogle"><svg width="20" height="20" style="color:var(--green)"><use href="#i-cal"/></svg><span><span class="t" id="linkGoogleT">Link Google Calendar</span><span class="s" id="linkGoogleS">Sign in to read your next 7 days</span></span></button>
+              <button type="button" id="linkCal"><svg width="20" height="20" style="color:var(--green)"><use href="#i-doc"/></svg><span><span class="t" id="linkCalT">Add a calendar file</span><span class="s">An .ics file from Apple, Outlook or Google</span></span></button>
               <button type="button" id="uploadBtn"><svg width="20" height="20" style="color:var(--peach-ink)"><use href="#i-upload"/></svg><span><span class="t">Upload a doc or photo</span><span class="s">PDFs, Word docs, notes, photos</span></span></button>
               <button type="button" id="keyBtn"><svg width="20" height="20" style="color:var(--butter-ink)"><use href="#i-pen"/></svg><span><span class="t">Your OpenAI key</span><span class="s">For personal suggestions</span></span></button>
             </div>
@@ -413,5 +414,6 @@ svg{display:block}
   </form>
 </dialog>
 
+<script src="config.js"></script>
 <script src="lift-ai.js"></script>
 <script src="app.js"></script>
