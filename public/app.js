@@ -216,12 +216,9 @@
       var ic=el('span','ic green'); ic.appendChild(icon('i-cal')); cal.appendChild(ic);
       var m=el('span','meta'); m.appendChild(el('span','name', state.calendar.name));
       var n=state.calendar.events.length;
-      m.appendChild(el('span','sub ok', (n ? n+' event'+(n===1?'':'s')+' this week' : 'No events in the next 7 days') + (state.calendar.source==='google' ? ' · linked' : '')));
+      m.appendChild(el('span','sub ok', n ? n+' event'+(n===1?'':'s')+' this week' : 'No events in the next 7 days'));
       cal.appendChild(m);
-      cal.appendChild(removeBtn(state.calendar.source==='google' ? 'Unlink Google Calendar' : 'Remove your calendar', function(){
-        if (state.calendar.source==='google') { unlinkGoogle(); return; }
-        state.calendar=null; renderUploads(); toast('Calendar removed');
-      }));
+      cal.appendChild(removeBtn('Remove your calendar', function(){ state.calendar=null; renderUploads(); toast('Calendar removed'); }));
       box.appendChild(cal);
     }
     state.files.forEach(function(f, idx){
@@ -235,10 +232,7 @@
       var empty=el('p','empty','Nothing added yet. Add notes, docs, photos or your calendar, or drag files here.');
       box.appendChild(empty);
     }
-    var g = state.calendar && state.calendar.source==='google';
-    $('linkCalT').textContent = state.calendar && !g ? 'Replace calendar file' : 'Add a calendar file';
-    $('linkGoogleT').textContent = g ? 'Refresh Google Calendar' : 'Link Google Calendar';
-    $('linkGoogleS').textContent = g ? 'Read your latest events again' : 'Sign in to read your next 7 days';
+    $('linkCalT').textContent = state.calendar ? 'Replace your calendar' : 'Upload your calendar';
   }
 
   var plusBtn=$('plusBtn'), menu=$('plusMenu');
@@ -248,117 +242,45 @@
   document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !menu.hidden){ setMenu(false); plusBtn.focus(); } });
   $('linkCal').addEventListener('click', function(){ setMenu(false); $('calInput').click(); });
 
-  // ---------- Google Calendar: read-only, in the visitor's browser, with Google's own sign-in ----------
-  // The access token lives only in this page's memory; events go to the AI only when the person presses "Lift me".
-  var GCAL_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
-  var gToken = null, gClient = null, gLoading = null;
-  function googleId(){ var c = window.LIFELIFT_CONFIG || {}; return String(c.googleClientId || '').trim(); }
-
-  function prepGoogle(){
-    if (!googleId()) return Promise.reject(new Error('no_client'));
-    if (gClient) return Promise.resolve(gClient);
-    if (!gLoading) gLoading = loadScript('https://accounts.google.com/gsi/client').then(function(){
-      if (!(window.google && google.accounts && google.accounts.oauth2)) throw new Error('gis');
-      gClient = google.accounts.oauth2.initTokenClient({
-        client_id: googleId(), scope: GCAL_SCOPE,
-        callback: function(resp){
-          if (resp.error) { toast(resp.error === 'access_denied' ? 'Google Calendar wasn’t linked: access wasn’t allowed.' : 'Google Calendar wasn’t linked. Please try again.'); return; }
-          if (google.accounts.oauth2.hasGrantedAllScopes && !google.accounts.oauth2.hasGrantedAllScopes(resp, GCAL_SCOPE)) {
-            toast('To link your calendar, tick “See your calendars” on the Google screen.'); return;
-          }
-          gToken = resp.access_token; readGoogle();
-        },
-        error_callback: function(err){
-          if (err && err.type === 'popup_closed') return;
-          toast(err && err.type === 'popup_failed_to_open' ? 'Your browser blocked the Google window. Allow pop-ups for this site and try again.' : 'Couldn’t open Google sign-in. Please try again.');
-        }
-      });
-      return gClient;
-    }).catch(function(e){ gLoading = null; throw e; });
-    return gLoading;
+  // Google Calendar exports a .zip with one .ics file per calendar: read them all, in the browser.
+  function icsFromZip(buf){
+    var v=new DataView(buf), u8=new Uint8Array(buf), eocd=-1;
+    for (var i=buf.byteLength-22; i>=Math.max(0, buf.byteLength-65557); i--) if (v.getUint32(i,true)===0x06054b50) { eocd=i; break; }
+    if (eocd<0) return Promise.reject(new Error('zip'));
+    var count=v.getUint16(eocd+10,true), p=v.getUint32(eocd+16,true), jobs=[], dec=new TextDecoder();
+    for (var n=0; n<count && v.getUint32(p,true)===0x02014b50; n++) {
+      var method=v.getUint16(p+10,true), csize=v.getUint32(p+20,true), nlen=v.getUint16(p+28,true),
+          elen=v.getUint16(p+30,true), clen=v.getUint16(p+32,true), local=v.getUint32(p+42,true);
+      var name=dec.decode(u8.subarray(p+46, p+46+nlen));
+      p+=46+nlen+elen+clen;
+      if (!/\.ics$/i.test(name) || /^__MACOSX\//.test(name)) continue;
+      var start=local+30+v.getUint16(local+26,true)+v.getUint16(local+28,true), data=u8.slice(start, start+csize);
+      if (method===0) jobs.push(Promise.resolve(dec.decode(data)));
+      else if (method===8 && typeof DecompressionStream!=='undefined')
+        jobs.push(new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+    }
+    return jobs.length ? Promise.all(jobs) : Promise.reject(new Error('no_ics'));
   }
 
-  function linkGoogle(){
-    setMenu(false);
-    if (!googleId()) { toast('Google Calendar linking isn’t switched on for this site yet. You can add a calendar file instead.'); return; }
-    // The Google window must open straight from the click, so the sign-in library is loaded when the page opens.
-    if (gClient) { gClient.requestAccessToken({ prompt: gToken ? '' : 'consent' }); return; }
-    toast('Connecting to Google…');
-    prepGoogle().then(function(){ toast('Ready. Choose “Link Google Calendar” again to sign in.'); })
-      .catch(function(){ toast('Couldn’t reach Google. Check your connection or ad blocker, then try again.'); });
-  }
+  function readAsText(f){ return new Promise(function(res, rej){ var r=new FileReader(); r.onload=function(){ res(String(r.result)); }; r.onerror=rej; r.readAsText(f); }); }
 
-  function gGet(path, params){
-    return fetch('https://www.googleapis.com/calendar/v3/' + path + '?' + new URLSearchParams(params), { headers:{ Authorization:'Bearer ' + gToken } })
-      .then(function(r){
-        if (r.status === 401) { gToken = null; throw new Error('expired'); }
-        if (!r.ok) throw new Error('http ' + r.status);
-        return r.json();
-      });
-  }
-  function localDay(s){ var p = s.split('-'); return new Date(+p[0], p[1]-1, +p[2]); }
-  function fromGoogle(e){
-    if (!e || e.status === 'cancelled' || !e.start) return null;
-    var me = (e.attendees || []).filter(function(a){ return a.self; })[0];
-    if (me && me.responseStatus === 'declined') return null;
-    var allDay = !!e.start.date;
-    var start = allDay ? localDay(e.start.date) : new Date(e.start.dateTime);
-    var end = allDay ? localDay((e.end && e.end.date) || e.start.date) : new Date((e.end && e.end.dateTime) || e.start.dateTime);
-    if (isNaN(start) || isNaN(end)) return null;
-    return { start:start, end:end, allDay:allDay, title:String(e.summary || 'Busy').slice(0, 200), key:(e.iCalUID || e.id) + '|' + start.getTime() };
-  }
-
-  function readGoogle(){
-    var from = startOfToday(), to = new Date(from.getTime() + 7*DAY_MS);
-    toast('Reading your Google Calendar…');
-    gGet('users/me/calendarList', { minAccessRole:'reader', maxResults:'50' }).then(function(list){
-      // The calendars they show in Google Calendar (their own plus any they've ticked), up to 10.
-      var cals = (list.items || []).filter(function(c){ return c.primary || c.selected; }).slice(0, 10);
-      return Promise.all(cals.map(function(c){
-        return gGet('calendars/' + encodeURIComponent(c.id) + '/events', {
-          timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents:'true', orderBy:'startTime', maxResults:'100'
-        }).then(function(r){ return r.items || []; }).catch(function(){ return []; });
-      })).then(function(all){ return { count:cals.length, items:[].concat.apply([], all) }; });
-    }).then(function(res){
-      var seen = {}, events = res.items.map(fromGoogle).filter(function(e){
-        if (!e || seen[e.key]) return false; seen[e.key] = true; return true;
-      }).sort(function(a, b){ return a.start - b.start; }).slice(0, 80);
-      state.calendar = { name:'Google Calendar', events:events, source:'google' };
-      renderUploads();
-      toast(events.length ? 'Linked: ' + events.length + ' event' + (events.length === 1 ? '' : 's') + ' in the next 7 days' : 'Linked. No events in the next 7 days.');
-    }).catch(function(e){
-      toast(e.message === 'expired' ? 'Your Google sign-in ran out. Link Google Calendar again.' : 'Couldn’t read your Google Calendar. Please try again.');
-    });
-  }
-
-  function unlinkGoogle(){
-    if (gToken && window.google && google.accounts && google.accounts.oauth2) google.accounts.oauth2.revoke(gToken, function(){});
-    gToken = null; state.calendar = null; renderUploads(); toast('Google Calendar unlinked');
-  }
-
-  $('linkGoogle').addEventListener('click', linkGoogle);
-  if (googleId()) prepGoogle().catch(function(){});
   function addCalendar(f){
-    return new Promise(function(done){
-      var r=new FileReader();
-      r.onload=function(){
-        var text=String(r.result);
-        if (text.indexOf('BEGIN:VCALENDAR') < 0) { toast('That file isn’t a calendar. Choose an .ics file.'); return done(); }
-        var events=parseIcs(text);
-        state.calendar={ name:f.name.replace(/\.ics$/i,'') || 'Your calendar', events:events };
-        renderUploads();
-        toast(events.length ? 'Added '+events.length+' event'+(events.length===1?'':'s')+' from the next 7 days' : 'Calendar added, but it has no events in the next 7 days');
-        done();
-      };
-      r.onerror=function(){ toast('Couldn’t read that file. Try exporting it again.'); done(); };
-      r.readAsText(f);
-    });
+    var isZip = /\.zip$/i.test(f.name) || /zip/.test(f.type);
+    var texts = isZip ? asBuffer(f).then(icsFromZip) : readAsText(f).then(function(t){ return [t]; });
+    return texts.then(function(list){
+      list = list.filter(function(t){ return t.indexOf('BEGIN:VCALENDAR') > -1; });
+      if (!list.length) { toast(isZip ? 'No calendar found in that .zip. Choose the file Google Calendar exported.' : 'That file isn’t a calendar. Choose an .ics file.'); return; }
+      var events=[].concat.apply([], list.map(parseIcs)).sort(function(a,b){ return a.start-b.start; }).slice(0, 80);
+      state.calendar={ name: isZip ? 'Your calendars' : (f.name.replace(/\.ics$/i,'') || 'Your calendar'), events:events };
+      renderUploads();
+      toast(events.length ? 'Added '+events.length+' event'+(events.length===1?'':'s')+' from the next 7 days' : 'Calendar added, but it has no events in the next 7 days');
+    }).catch(function(e){ toast(!isZip ? 'Couldn’t read that file. Try exporting it again.' : e && e.message==='no_ics' ? 'No calendar found in that .zip. Choose the file Google Calendar exported.' : 'Couldn’t open that .zip. Try exporting your calendar again.'); });
   }
 
   var MAX_FILES = 8, MAX_MB = 15;
   function addFiles(list){
     var all=Array.prototype.slice.call(list||[]);
-    var cals=all.filter(function(f){ return /\.ics$/i.test(f.name) || f.type==='text/calendar'; });
+    var cals=all.filter(function(f){ return /\.(ics|zip)$/i.test(f.name) || f.type==='text/calendar'; });
     var rest=all.filter(function(f){ return cals.indexOf(f) < 0; });
     var tooBig=rest.filter(function(f){ return f.size > MAX_MB*1048576; });
     rest=rest.filter(function(f){ return f.size <= MAX_MB*1048576; }).slice(0, Math.max(0, MAX_FILES - state.files.length));
