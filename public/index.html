@@ -60,6 +60,14 @@ svg{display:block}
 .home-grid{position:relative;max-width:1440px;margin:0 auto;display:flex;flex-wrap:wrap;gap:24px;align-items:stretch}
 
 .sidebar{flex:1 1 248px;background:var(--surface);border:1px solid var(--line);border-radius:28px;padding:24px 20px;display:flex;flex-direction:column;gap:28px}
+/* Beside the content, the sidebar keeps the screen's height and scrolls inside itself when it holds more. */
+@media (min-width:880px){
+  .sidebar{position:sticky;top:calc(24px + env(safe-area-inset-top,0px));align-self:flex-start;
+    height:max(420px,calc(100vh - 48px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));
+    height:max(420px,calc(100dvh - 48px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));
+    overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  .sidebar > *{flex-shrink:0}
+}
 .btn-new{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:999px;background:var(--green);color:var(--on-green);font-weight:600;font-size:15px;text-decoration:none;border:0}
 .group{display:flex;flex-direction:column;gap:6px}
 .upload{display:flex;align-items:center;gap:12px;padding:10px;border-radius:16px}
